@@ -158,7 +158,7 @@ export class UI implements GameUI {
   hud(g: Game, seat: Seat) {
     this.game = g; if (!this.root.classList.contains('live')) this.root.classList.add('live');
     const h = Math.floor(g.minutes / 60) % 24, m = Math.floor(g.minutes % 60 / 10) * 10;
-    const clock = `<b>${g.weekday}</b> · Dia ${g.day}<br><span class="big">${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}</span> ${g.raining ? '🌧' : g.daylight < 0.5 ? '🌙' : '☀️'}`;
+    const clock = `<b>${g.weekday}</b> · Dia ${g.day}<br><span class="big">${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}</span> ${g.raining ? '🌧' : g.daylight < 0.5 ? (g.fullMoon ? '🌕' : '🌙') : '☀️'}`;
     const ck = this.q('clock'); if (ck.dataset.v !== clock) { ck.dataset.v = clock; ck.innerHTML = clock; }
     this.q('money').textContent = g.money + 'g';
     let hearts = ''; for (let i = 0; i < 10; i++) hearts += `<i class="${i < g.hearts ? 'f' : ''}">♥</i>`;
@@ -194,6 +194,7 @@ export class UI implements GameUI {
         else if (o?.kind === 'flag') label = 'Surfar'; else if (o?.kind === 'net') label = 'Vôlei'; else if (o?.kind === 'sign') label = 'Nadar';
         else if (o?.kind === 'bench' || o?.kind === 'deck') label = 'Encontro'; else if (o?.kind === 'forage' || (o?.kind === 'bush' && o.berries)) label = 'Pegar';
         else if (o?.kind === 'kiosk') label = 'Comprar'; else if (g.world.crops.get(g.world.idx(tx, ty))?.ripe) label = 'Colher';
+        else if (held?.id === 'bike') label = seat.who === 'ele' ? (g.ele.riding ? 'Descer' : 'Pedalar') : (g.ela.garupa ? 'Descer' : 'Garupa');
         else if (held) label = TOOLS.includes(held.id) || held.id.startsWith('semente_') ? 'Usar' : EDIBLE[held.id] ? 'Comer' : 'Ação';
       }
       if (p.fishing) label = 'Puxar';
@@ -257,7 +258,7 @@ export class UI implements GameUI {
   menu(g: Game) {
     const m = this.modal('Menu', true); const seat = g.seat;
     const st = (w: 'ele' | 'ela') => { const s = g.stats[w]; return `<div class="stat"><img src="${portraitUrl(g.looks[w])}"><div><b>${esc(g.names[w])}</b><small>Saúde ${Math.round(s.saude)}/100 · Vida ${Math.round(s.hp)}/${g.maxHp(w)} · Energia ${Math.round(s.energy)}/${g.maxEnergy(w)}</small><small>${w === 'ele' ? 'Surf (prancinha e long) · Vôlei' : 'Surf (long) · Natação'}</small></div></div>`; };
-    m.body.innerHTML = `${g.netCode ? `<div class="code">Código do co-op: <b>${g.netCode}</b></div>` : ''}<h4>O casal</h4>${st('ele')}${st('ela')}<p class="small">Amor: ${g.hearts}/10 corações${g.engaged ? ' · Noivos' : ''}${g.married ? ' · Casados' : ''}. A saúde cai um pouco todo dia: surfem, joguem vôlei, nadem e comam bem.</p>`;
+    m.body.innerHTML = `${g.netCode ? `<div class="code">Código do co-op: <b>${g.netCode}</b></div>` : ''}<h4>O casal</h4>${st('ele')}${st('ela')}<p class="small">Amor: ${g.hearts}/10 corações${g.dating && !g.engaged ? ' · Namorando' : ''}${g.engaged ? ' · Noivos' : ''}${g.married ? ' · Casados' : ''}. A saúde cai um pouco todo dia: surfem, joguem vôlei, nadem e comam bem. ${g.fullMoon ? '🌕 Hoje é lua cheia!' : `🌕 Próxima lua cheia em ${g.daysToFullMoon} dia(s).`}</p>`;
     m.body.appendChild(el('h4', '', 'Álbum de memórias'));
     const al = el('div', 'list'); m.body.appendChild(al);
     for (const mem of MEMORIES) {

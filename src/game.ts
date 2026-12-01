@@ -14,14 +14,14 @@ export const ITEM_NAMES: Record<string, string> = {
   enxada: 'Enxada', regador: 'Regador', vara: 'Vara de pesca',
   alface: 'Alface', tomate: 'Tomate', morango: 'Morango', girassol: 'Girassol', rosa: 'Rosa', amora: 'Amora', peixe: 'Peixe',
   concha: 'Concha', coco: 'Água de coco', flor: 'Flor', chocolate: 'Chocolate', acai: 'Açaí', acaraje: 'Acarajé', mato: 'Mato', pedra: 'Pedra',
-  anel: 'Aliança', cafe: 'Café',
+  anel: 'Aliança', cafe: 'Café', bike: 'Bicicleta', colar: 'Colar de prancha',
 };
 for (const c of CROPS) ITEM_NAMES['semente_' + c.id] = 'Sementes de ' + c.name.toLowerCase();
 export const SELL: Record<string, number> = { amora: 15, peixe: 60, concha: 12, coco: 8, flor: 10, mato: 1, pedra: 2 };
 for (const c of CROPS) SELL[c.id] = c.sell;
 // energia, saúde
 export const EDIBLE: Record<string, [number, number]> = { acai: [35, 1], acaraje: [45, -1], coco: [15, 1], amora: [10, 0], morango: [20, 1], tomate: [12, 1], alface: [10, 1], peixe: [30, 1], chocolate: [20, -1] };
-export const TOOLS = ['enxada', 'regador', 'vara'];
+export const TOOLS = ['enxada', 'regador', 'vara', 'bike'];
 export const WEEKDAYS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
 
 export interface Slot { id: string; n: number }
@@ -29,7 +29,7 @@ export interface Actor {
   id: 'ele' | 'ela' | string; name: string; x: number; y: number; dir: Dir; sheet: CharSheet; anim: number; moving: boolean;
   path: [number, number][]; speed: number; emote: { e: string; t: number } | null; visible: boolean; goal: string;
   atk: number; hurt: number;
-  tool: { anim: number; id: string; tx: number; ty: number };
+  tool: { anim: number; id: string; tx: number; ty: number }; riding?: boolean; garupa?: boolean;
   fishing: { t: number; bite: number; state: 'wait' | 'bite'; tx: number; ty: number } | null;
 }
 export interface Stats { hp: number; energy: number; saude: number; gifted: boolean; talked: boolean }
@@ -46,7 +46,7 @@ export class Game {
   stats: Record<'ele' | 'ela', Stats> = { ele: { hp: 100, energy: 100, saude: 50, gifted: false, talked: false }, ela: { hp: 100, energy: 100, saude: 50, gifted: false, talked: false } };
   day = 1; minutes = 420; money = 200; water = 40;
   inv: (Slot | null)[] = new Array(12).fill(null);
-  love = 0; seen = new Set<string>(); engaged = false; married = false; dates = new Set<string>(); blessed = 0;
+  love = 0; seen = new Set<string>(); dating = false; bikeLove = 0; bikeT = 0; engaged = false; married = false; dates = new Set<string>(); blessed = 0;
   surfBest: Record<string, number> = {}; surfedTogether = false;
   shipped: Slot[] = []; raining = false; rainTomorrow = false;
   time = 0; paused = false; cutscene = false; flashback = false; fighting = false;
@@ -92,6 +92,8 @@ export class Game {
   maxHp(who: 'ele' | 'ela') { return 70 + Math.round(this.stats[who].saude * 0.6); }
   maxEnergy(who: 'ele' | 'ela') { return 70 + Math.round(this.stats[who].saude * 0.6); }
   get daylight() { const h = this.hour; if (h < 5) return 0.12; if (h < 6.5) return 0.12 + (h - 5) / 1.5 * 0.88; if (h < 17) return 1; if (h < 19.5) return 1 - (h - 17) / 2.5 * 0.88; return 0.12; }
+  get fullMoon() { return this.day % 10 === 0; }
+  get daysToFullMoon() { return (10 - this.day % 10) % 10; }
   get night() { return this.hour >= 19 || this.hour < 5; }
   together() { return Math.hypot(this.ele.x - this.ela.x, this.ele.y - this.ela.y) < 60; }
 
@@ -102,7 +104,7 @@ export class Game {
   newGame(names: { ele: string; ela: string }, looks: { ele: Look; ela: Look }) {
     this.names = names; this.looks = looks;
     this.world.generate(); this.world.spawnForage(1);
-    this.inv = [{ id: 'enxada', n: 1 }, { id: 'regador', n: 1 }, { id: 'vara', n: 1 }, { id: 'semente_alface', n: 10 }, { id: 'acai', n: 2 }, null, null, null, null, null, null, null];
+    this.inv = [{ id: 'bike', n: 1 }, { id: 'enxada', n: 1 }, { id: 'regador', n: 1 }, { id: 'vara', n: 1 }, { id: 'semente_alface', n: 10 }, { id: 'acai', n: 2 }, null, null, null, null, null, null];
     this.spawnActors();
   }
   spawnActors() {
@@ -139,6 +141,7 @@ export class Game {
     if (this.paused || soloBlocked) { this.audio.update(this.raining); for (const st of this.seats) { this.useSeat(st); if (st.mini) st.mini.update(dt, st.input); st.ui.hud(this, st); } return; }
     const sim = !this.cutscene || this.fighting;
     if (sim && !this.fighting && !this.seats.every(s => s.mini || s.inMini)) this.minutes += dt * (10 / 7);
+    if (sim && this.fullMoon && this.minutes >= 18 * 60 && !this.moonToast) { this.moonToast = true; this.toastAll('🌕 Hoje é noite de lua cheia!'); }
     if (sim && this.minutes >= 26 * 60) { this.useSeat(this.seats[0]); this.passOut('Vocês ficaram acordados até tarde demais e desmaiaram de cansaço...'); return; }
     for (const st of this.seats) {
       this.useSeat(st);
@@ -149,7 +152,8 @@ export class Game {
       if (this.player.fishing) this.updateFishing(dt);
     }
     this.useSeat(this.seats[0]);
-    if (sim) { if (!this.fighting) this.checkMemories(); if (this.mode === 'solo') this.follow(dt); }
+    if (sim) { if (!this.fighting) this.checkMemories(); if (this.mode === 'solo' && !this.ela.garupa) this.follow(dt); }
+    this.updateBike(dt);
     for (const a of [this.ele, this.ela, ...this.npcs]) this.stepActor(a, dt);
     if (!this.cutscene) this.schedules();
     this.updateFoes(dt);
@@ -186,7 +190,8 @@ export class Game {
     const busy = this.toolAnim > 0 || p.atk > 0.1;
     const run = inp.isHeld('run') && this.me.energy > 0 ? 1.5 : 1;
     if (!busy && (inp.mx || inp.my)) {
-      const sp = p.speed * run * dt; this.moveActor(p, inp.mx * sp, inp.my * sp);
+      if (p.garupa) { p.moving = false; return; }
+      const sp = p.speed * run * (p.riding ? 1.8 : 1) * dt; this.moveActor(p, inp.mx * sp, inp.my * sp);
       if (Math.abs(inp.mx) > Math.abs(inp.my) + 0.1) p.dir = inp.mx > 0 ? 'right' : 'left'; else if (Math.abs(inp.my) > 0.1) p.dir = inp.my > 0 ? 'down' : 'up';
       p.moving = true; p.anim += dt * 8 * run;
       if (run > 1) this.me.energy = Math.max(0, this.me.energy - dt * 0.6);
@@ -346,6 +351,8 @@ export class Game {
     if (foe) { p.dir = Math.abs(foe.x - p.x) > Math.abs(foe.y - p.y) ? (foe.x > p.x ? 'right' : 'left') : (foe.y > p.y ? 'down' : 'up'); return this.punch(p, this.active); }
     const [tx, ty] = this.target(); const w = this.world; const held = this.held;
     const npc = this.npcAt(tx, ty);
+    if (npc === this.ele && this.active === 'ela' && this.ele.riding) return this.toggleBike();
+    if (this.ela.garupa && this.active === 'ela') return this.toggleBike();
     if (npc) return npc === this.partner ? this.interactPartner() : this.interactNpc(npc);
     const b = w.buildings.find(b => b.door[0] === tx && (b.door[1] === ty || b.door[1] === ty - 1));
     if (b) return this.enterBuilding(b.id);
@@ -380,6 +387,7 @@ export class Game {
     const o = w.obj(tx, ty); const g = w.g(tx, ty); const i = w.idx(tx, ty);
     const cost = (n: number) => { if (this.me.energy < n) { this.ui.toast(`${this.names[this.active]} está sem energia. Comam algo ou durmam.`); this.audio.sfx('fail'); return false; } this.me.energy -= n; return true; };
     const swing = () => { this.toolAnim = 0.28; this.toolId = id; this.toolTarget = [tx, ty]; };
+    if (id === 'bike') { this.toggleBike(); return; }
     if (id === 'enxada') {
       swing();
       if (!w.inQuintal(tx, ty)) { this.audio.sfx('hoe'); this.ui.toast('A horta fica no quintal da Surfistas de Cristo.'); return; }
@@ -399,6 +407,30 @@ export class Game {
       if (g === G.Soil && !w.crops.get(i) && !o) { w.crops.set(i, { id: id.slice(8), age: 0, watered: !!w.wet[i], ripe: false, regrowWait: 0 }); this.take(id); this.audio.sfx('plant'); this.onWorldChange(); }
       else this.ui.toast(g === G.Soil ? 'Já tem algo plantado aí.' : 'Prepare a terra do quintal com a enxada primeiro.');
     } else if (EDIBLE[id]) this.eat(id);
+  }
+  toggleBike() {
+    const me = this.player;
+    if (this.active !== 'ele') { // Kessia: sobe/desce da garupa
+      if (this.ela.garupa) { this.ela.garupa = false; this.ui.toast('Desceu da garupa.'); }
+      else if (this.ele.riding && Math.hypot(this.ele.x - this.ela.x, this.ele.y - this.ela.y) < 40) { this.ela.garupa = true; this.audio.sfx('pick'); this.ui.toast('Na garupa! ♥'); }
+      else this.ui.toast(`A bike é do ${this.names.ele}. Chegue perto quando ele estiver pedalando e use a bike pra subir na garupa.`);
+      return;
+    }
+    me.riding = !me.riding; this.audio.sfx('pick');
+    if (me.riding) {
+      if (this.mode === 'solo' && this.together()) { this.ela.garupa = true; this.ui.toast(`${this.names.ela} subiu na garupa! ♥`); }
+      else this.ui.toast('Pedalando! (use a bike de novo pra descer)');
+    } else { if (this.ela.garupa) { this.ela.garupa = false; this.ela.x = this.ele.x - 12; } this.ui.toast('Desceu da bike.'); }
+  }
+  // garupa: Kessia rides behind João
+  updateBike(dt: number) {
+    const e = this.ele, a = this.ela;
+    if (!e.riding) { if (a.garupa) a.garupa = false; return; }
+    if (a.garupa) {
+      const off = e.dir === 'right' ? [-7, 0] : e.dir === 'left' ? [7, 0] : e.dir === 'down' ? [0, -6] : [0, 6];
+      a.x = e.x + off[0]; a.y = e.y + off[1] - (e.dir === 'up' ? 0 : 0.1); a.dir = e.dir; a.moving = false; a.path = [];
+      if (e.moving) { this.bikeT += dt; if (this.bikeT > 8 && this.bikeLove < 40) { this.bikeT = 0; this.bikeLove += 4; this.addLove(4); this.ele.emote = { e: 'heart', t: 1 }; } }
+    }
   }
   harvest(tx: number, ty: number, c: Crop) {
     const def = CROPS.find(d => d.id === c.id)!; const w = this.world; const n = def.id === 'morango' ? 2 : 1;
@@ -423,7 +455,7 @@ export class Game {
     const from = this.active, to: 'ele' | 'ela' = from === 'ele' ? 'ela' : 'ele'; const st = this.stats[from]; const h = this.held; const name = this.names[to];
     const giftable = h && !TOOLS.includes(h.id) && !h.id.startsWith('semente_');
     this.partner.dir = this.player.x > this.partner.x ? 'right' : 'left';
-    if (giftable && h.id === 'anel') { this.ui.say(name, this.hearts >= 8 ? 'Por que você tá escondendo a mão aí atrás? (Talvez num lugar especial... o Farol?)' : 'Que aliança linda! É pra alguém especial?'); return; }
+    if (giftable && h.id === 'anel') { this.ui.say(name, this.hearts >= 8 ? 'Por que você tá escondendo a mão aí atrás? (Dica: às 16h, na praia das pedras ao lado do Farol da Barra.)' : 'Que aliança linda! É pra alguém especial?'); return; }
     if (giftable && !st.gifted) {
       const id = h!.id; this.take(id); st.gifted = true; const pref = GIFTS[to];
       let pts = 20, line = 'Obrigado(a), amor!', emo: any = 'note';
@@ -434,7 +466,7 @@ export class Game {
       await this.ui.say(name, line); return;
     }
     if (giftable && st.gifted) { await this.ui.say(name, 'Você já me deu um presente hoje. Guarda pra amanhã!'); return; }
-    const pool = LINES[to]; const line = pool[(this.day + (st.talked ? 1 : 0) + (from === 'ele' ? 0 : 2)) % pool.length];
+    const tier = this.dating || this.engaged || this.married ? 'dating' : this.hearts >= 3 ? 'friends' : 'early'; const pool = LINES[to][tier]; const line = pool[(this.day + (st.talked ? 1 : 0) + (from === 'ele' ? 0 : 2)) % pool.length];
     if (!st.talked) { st.talked = true; this.addLove(10); this.partner.emote = { e: 'heart', t: 1.2 }; }
     this.audio.sfx('talk'); await this.ui.say(name, line);
   }
@@ -449,7 +481,7 @@ export class Game {
     const l = lines[n.id] ?? ['Oi!']; this.audio.sfx('talk'); await this.ui.say(n.name, l[(this.day + Math.floor(this.time / 5)) % l.length]);
   }
   addLove(p: number) {
-    const before = this.hearts; const cap = this.engaged || this.married ? 1000 : 899;
+    const before = this.hearts; const cap = this.engaged || this.married ? 1000 : this.dating ? 899 : 699;
     this.love = Math.max(0, Math.min(cap, this.love + p));
     if (this.hearts > before) { this.ui.toast(`♥ Amor: ${this.hearts} corações`); this.audio.sfx('heart'); }
   }
@@ -493,7 +525,7 @@ export class Game {
       this.ui.shop(this, 'Mercadinho do Seu Raimundo', [
         ...CROPS.map(c => ({ id: 'semente_' + c.id, price: c.seedPrice, desc: `${c.days} dias · vende por ${c.sell}g${c.regrow ? ' · rebrota' : ''}` })),
         { id: 'chocolate', price: 30, desc: 'Presente certeiro.' }, { id: 'flor', price: 25, desc: 'Um buquê simples e lindo.' },
-        ...(this.engaged || this.married || this.count('anel') ? [] : [{ id: 'anel', price: 1500, desc: this.hearts >= 8 ? 'Para a pessoa da sua vida.' : 'Precisa de 8 corações', locked: this.hearts < 8 }]),
+        ...(this.engaged || this.married || this.count('anel') ? [] : [{ id: 'anel', price: 1500, desc: this.dating && this.hearts >= 8 ? 'Para a pessoa da sua vida.' : 'Precisa estar namorando e ter 8 corações', locked: !this.dating || this.hearts < 8 }]),
       ]);
     } else if (id === 'acai') {
       if (h < 9 || h >= 22) { this.ui.say(null, 'O Açaí da Barra abre das 9h às 22h.'); return; }
@@ -599,7 +631,7 @@ export class Game {
   }
 
   // ------------------------------------------------------------ day cycle
-  sleeping = false;
+  sleeping = false; moonToast = false;
   async passOut(text: string) {
     if (this.sleeping) return;
     this.cutscene = true; this.foes = []; await this.sayAll(null, text); this.cutscene = false; this.money = Math.round(this.money * 0.9); await this.sleep(true);
@@ -616,7 +648,7 @@ export class Game {
     for (let i = 0; i < w.wet.length; i++) w.wet[i] = this.raining && w.ground[i] === G.Soil ? 1 : 0;
     for (const o of w.objs.values()) if (o.kind === 'bush' && !o.berries && Math.random() < 0.3) o.berries = true;
     this.day++; w.spawnForage(this.day); if (this.blessed > 0) this.blessed--;
-    this.minutes = 420; this.water = 40; this.dates.clear(); this.surfedTogether = false;
+    this.minutes = 420; this.water = 40; this.dates.clear(); this.surfedTogether = false; this.bikeLove = 0; this.moonToast = false; this.ele.riding = false; this.ela.garupa = false;
     for (const k of ['ele', 'ela'] as const) { const s = this.stats[k]; s.saude = Math.max(0, s.saude - 2); s.hp = this.maxHp(k); s.energy = Math.round(this.maxEnergy(k) * (passedOut ? 0.6 : 1)); s.gifted = s.talked = false; }
     this.ele.x = 105 * T + 8; this.ele.y = 32 * T + 12; this.ela.x = 106 * T + 8; this.ela.y = 32 * T + 12; this.ele.dir = this.ela.dir = 'down'; this.trail = [];
     for (const a of [this.ele, this.ela]) { a.fishing = null; a.tool.anim = 0; a.path = []; }
@@ -639,6 +671,9 @@ export class Game {
       if (!this.memoryAvailable(m)) continue;
       if (m.night && !(h >= 19 || h < 4)) continue;
       if (!m.night && (h < 6.5 || h > 22)) continue;
+      if (m.morning && h >= 10) continue;
+      if (m.fullmoon && !this.fullMoon) continue;
+      if (m.at16 && !(h >= 16 && h < 17)) continue;
       const pl = PLACES[m.where]; const inside = (a: Actor) => { const [tx, ty] = this.tileOf(a); return tx >= pl.x && ty >= pl.y && tx < pl.x + pl.w && ty < pl.y + pl.h; };
       if (!inside(this.ele) && !inside(this.ela)) continue;
       this.playMemory(m); return;
@@ -646,11 +681,12 @@ export class Game {
   }
   memoryAvailable(m: Memory) {
     if (this.seen.has(m.id) || this.hearts < m.love) return false;
-    if (m.id === 'pedido') return !!this.count('anel') && !this.engaged; if (m.id === 'casamento') return this.engaged; return true;
+    if (m.id === 'luta') return this.dating;
+    if (m.id === 'pedido') return !!this.count('anel') && this.dating && !this.engaged; if (m.id === 'casamento') return this.engaged; return true;
   }
   async playMemory(m: Memory, replay = false) {
     if (this.cutscene) return;
-    this.cutscene = true; this.camAll(c => c.follow = false); for (const a of [this.ele, this.ela]) { a.fishing = null; a.tool.anim = 0; } this.foes = [];
+    this.cutscene = true; this.camAll(c => c.follow = false); for (const a of [this.ele, this.ela]) { a.fishing = null; a.tool.anim = 0; a.riding = false; a.garupa = false; } this.foes = [];
     for (const s of this.seats) { s.mini = null; s.ui.minigame(false); }
     const saved = { ex: this.ele.x, ey: this.ele.y, ax: this.ela.x, ay: this.ela.y, min: this.minutes };
     await this.fadeAll(true, 700);
@@ -660,15 +696,18 @@ export class Game {
     const mx = (m.stage.ele[0] + m.stage.ela[0]) / 2 * T + 8, my = (m.stage.ele[1] + m.stage.ela[1]) / 2 * T + 4;
     this.camAll(c => { c.x = c.tx = mx; c.y = c.ty = my; });
     if (m.sunset) this.minutes = 17.6 * 60;
+    if (m.id === 'atrasada') { const l = this.npcs.find(n => n.id === 'leo'); if (l) { place(l, [115, 44]); l.dir = 'right'; l.goal = 'aula'; } }
     await this.fadeAll(false, 900);
     await this.runSteps(m.steps);
     await this.fadeAll(true, 900);
     this.all(u => { u.letterbox(false); u.flashback(false); }); this.flashback = false;
     if (!replay) {
       this.seen.add(m.id);
+      if (m.id === 'presente') { this.looks.ele.necklace = true; this.looks.ela.necklace = true; this.ele.sheet = charSheet(this.looks.ele); this.toastAll('Os dois agora usam colar de prancha ♥'); }
+      if (m.id === 'namoro') { this.dating = true; this.toastAll('Vocês estão namorando! ♥'); }
       if (m.id === 'pedido') { this.take('anel'); this.engaged = true; this.toastAll('Vocês estão noivos! ♥'); }
       if (m.id === 'casamento') { this.married = true; this.toastAll('Casados! ♥ A Surfistas de Cristo é o lar de vocês.'); }
-      if (m.id !== 'pedido' && m.id !== 'casamento') this.addLove(30);
+      if (!['pedido', 'casamento', 'namoro'].includes(m.id)) this.addLove(30);
       this.save();
     } else { this.ele.x = saved.ex; this.ele.y = saved.ey; this.ela.x = saved.ax; this.ela.y = saved.ay; this.minutes = saved.min; }
     for (const s of this.seats) { const a = s.who === 'ele' ? this.ele : this.ela; s.cam.follow = true; s.cam.x = a.x; s.cam.y = a.y; }
@@ -708,11 +747,12 @@ export class Game {
   wait(sec: number) { return new Promise<void>(r => setTimeout(r, sec * 1000)); }
   until(fn: () => boolean, maxSec: number) { return new Promise<void>(r => { const t0 = performance.now(); const tick = () => { if (fn() || performance.now() - t0 > maxSec * 1000) r(); else setTimeout(tick, 50); }; tick(); }); }
   async intro() {
-    this.cutscene = true; this.camAll(c => { c.follow = false; c.x = c.tx = 116 * T; c.y = c.ty = 46 * T; }); this.all(u => u.letterbox(true));
+    this.cutscene = true; this.camAll(c => { c.follow = false; c.x = c.tx = 106 * T; c.y = c.ty = 34 * T; }); this.all(u => u.letterbox(true));
+    this.ele.x = 105 * T + 8; this.ele.y = 33 * T + 12; this.ela.x = 111 * T + 8; this.ela.y = 34 * T + 12;
     await this.fadeAll(false, 1600);
     await this.runSteps(INTRO);
     this.camAll(c => c.follow = true); this.all(u => u.letterbox(false)); this.cutscene = false;
-    this.toastAll('Dica: vão juntos até a PIB do Brasil, a oeste ⬅');
+    this.toastAll('Dica: conversem todo dia, deem presentes e passeiem de bike. A história avança com os corações ♥');
   }
 
   // ------------------------------------------------------------ fx
@@ -732,7 +772,7 @@ export class Game {
     const soil: number[] = []; for (let i = 0; i < w.ground.length; i++) if (w.ground[i] === G.Soil) soil.push(i);
     const data = {
       v: 2, names: this.names, looks: this.looks, day: this.day, money: this.money, inv: this.inv, love: this.love, seen: [...this.seen], stats: this.stats,
-      engaged: this.engaged, married: this.married, raining: this.raining, rainTomorrow: this.rainTomorrow, blessed: this.blessed, surfBest: this.surfBest,
+      dating: this.dating, engaged: this.engaged, married: this.married, raining: this.raining, rainTomorrow: this.rainTomorrow, blessed: this.blessed, surfBest: this.surfBest,
       soil, wet: soil.filter(i => w.wet[i]), crops: [...w.crops], objs: [...w.objs.values()],
     };
     try { localStorage.setItem('nosdois-save', JSON.stringify(data)); } catch { /* private mode */ }
@@ -745,7 +785,7 @@ export class Game {
     const w = this.world; w.objs.clear(); for (const o of d.objs) w.objs.set(w.idx(o.x, o.y), o);
     for (const i of d.soil) w.ground[i] = G.Soil; for (const i of d.wet) w.wet[i] = 1;
     w.crops = new Map(d.crops);
-    Object.assign(this, { day: d.day, money: d.money, inv: d.inv, love: d.love, engaged: d.engaged, married: d.married, raining: d.raining, rainTomorrow: d.rainTomorrow, stats: d.stats, blessed: d.blessed ?? 0, surfBest: d.surfBest ?? {} });
+    Object.assign(this, { day: d.day, money: d.money, inv: d.inv, love: d.love, dating: !!d.dating, engaged: d.engaged, married: d.married, raining: d.raining, rainTomorrow: d.rainTomorrow, stats: d.stats, blessed: d.blessed ?? 0, surfBest: d.surfBest ?? {} });
     this.seen = new Set(d.seen);
     this.spawnActors();
     return true;

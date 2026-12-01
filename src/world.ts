@@ -4,7 +4,7 @@ import { G, hash, type BuildingDef } from './art';
 export const MW = 144, MH = 60;
 
 export type ObjKind = 'tree' | 'palm' | 'rock' | 'weed' | 'bush' | 'lamp' | 'fenceh' | 'fencev' | 'bench' | 'bin' | 'forage'
-  | 'farol' | 'umbrella' | 'net' | 'flag' | 'buoy' | 'kiosk' | 'deck' | 'board' | 'sign';
+  | 'farol' | 'umbrella' | 'net' | 'flag' | 'buoy' | 'kiosk' | 'deck' | 'board' | 'sign' | 'boulder' | 'busstop';
 export interface Obj { kind: ObjKind; x: number; y: number; hp: number; v: number; item?: string; berries?: boolean; label?: string; spot?: string }
 export interface Building { id: string; tx: number; ty: number; def: BuildingDef; door: [number, number]; name: string }
 export interface Crop { id: string; age: number; watered: boolean; ripe: boolean; regrowWait: number }
@@ -55,7 +55,7 @@ export class World {
     if (!this.inb(x, y)) return true;
     const g = this.g(x, y); if (g === G.Water || g === G.Deep) return true;
     if (this.blocked[this.idx(x, y)]) return true;
-    const o = this.obj(x, y); if (o && !['forage', 'weed', 'board'].includes(o.kind)) return true;
+    const o = this.obj(x, y); if (o && !['forage', 'weed'].includes(o.kind)) return true;
     return false;
   }
   fill(x0: number, y0: number, w: number, h: number, g: G) { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (this.inb(x, y)) this.ground[this.idx(x, y)] = g; }
@@ -139,6 +139,11 @@ export class World {
     this.put('bench', 86, 37, { spot: 'pordosol', label: 'Banco da orla' }); this.objs.delete(this.idx(86, 37)); this.put('bench', 86, this.orlaY(86) - 1, { spot: 'pordosol', label: 'Banco da orla' });
     this.put('bench', 42, 24, { spot: 'pib', label: 'Banco da praça' });
     this.put('bench', 62, 6, { spot: 'trilha', label: 'Banco da trilha' }); this.clearObjs(61, 5, 3, 3); this.put('bench', 62, 6, { spot: 'trilha', label: 'Banco da trilha' }); this.fill(61, 7, 3, 1, G.Path);
+    // praia das pedras ao lado do Farol (pedido de casamento)
+    this.clearObjs(0, 38, 6, 9);
+    for (const [x, y] of [[0, 42], [1, 44], [4, 45], [0, 40], [2, 44], [5, 46]] as [number, number][]) if (this.g(x, y) === G.Sand) this.put('boulder', x, y, { v: x * 7 + y });
+    // ponto de ônibus da orla do Flamengo
+    this.clearObjs(108, 39, 5, 2); this.put('busstop', 110, 40, { label: 'Ponto de ônibus' });
     this.put('lamp', 34, 18); this.put('lamp', 49, 18); this.lamps.push([34, 18], [49, 18]);
   }
   inQuintal(x: number, y: number) { return x >= QUINTAL.x0 && x < QUINTAL.x1 && y >= QUINTAL.y0 && y < QUINTAL.y1; }

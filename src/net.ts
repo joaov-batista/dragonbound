@@ -54,7 +54,7 @@ function tileKey(g: Game, i: number) {
   return w.ground[i] + ',' + w.wet[i] + (o ? JSON.stringify(o) : '') + '|' + (c ? JSON.stringify(c) : '');
 }
 function tilePacket(g: Game, i: number) { const w = g.world; return [i, w.ground[i], w.wet[i], w.objs.get(i) ?? null, w.crops.get(i) ?? null]; }
-function actorState(a: Game['ele']) { return { x: Math.round(a.x * 10) / 10, y: Math.round(a.y * 10) / 10, d: a.dir, m: a.moving, an: a.anim, e: a.emote, k: a.atk, h: a.hurt, tl: a.tool, f: a.fishing, v: a.visible }; }
+function actorState(a: Game['ele']) { return { rd: a.riding, gp: a.garupa, x: Math.round(a.x * 10) / 10, y: Math.round(a.y * 10) / 10, d: a.dir, m: a.moving, an: a.anim, e: a.emote, k: a.atk, h: a.hurt, tl: a.tool, f: a.fishing, v: a.visible }; }
 
 export class HostNet {
   peer: Peer; conn: DataConnection | null = null; seat: Seat | null = null; rui: RemoteUI | null = null;
@@ -101,7 +101,7 @@ export class HostNet {
     const g = this.g; const looks = JSON.stringify(g.looks); const lk = looks !== this.lastLooks ? g.looks : undefined; this.lastLooks = looks;
     const seat = this.seat;
     return {
-      t: 's', mi: g.minutes, d: g.day, mo: g.money, lv: g.love, st: g.stats, inv: g.inv, wa: g.water, r: g.raining, b: g.blessed, en: g.engaged, ma: g.married,
+      t: 's', mi: g.minutes, d: g.day, mo: g.money, lv: g.love, st: g.stats, inv: g.inv, wa: g.water, r: g.raining, b: g.blessed, dt: g.dating, en: g.engaged, ma: g.married,
       se: [...g.seen], cs: g.cutscene, fb: g.flashback, fi: g.fighting, ti: g.time,
       a: [g.ele, g.ela, ...g.npcs].map(actorState),
       f: g.foes.map(f => ({ n: f.name, x: Math.round(f.x), y: Math.round(f.y), hp: f.hp, mx: f.max, b: f.boss, h: f.hurt, an: f.anim, d: f.dead })),
@@ -159,7 +159,7 @@ export class ClientNet {
   }
   private applySnap(s: any, snap = false) {
     const g = this.g;
-    Object.assign(g, { minutes: s.mi, day: s.d, money: s.mo, love: s.lv, stats: s.st, inv: s.inv, water: s.wa, raining: s.r, blessed: s.b, engaged: s.en, married: s.ma, cutscene: s.cs, flashback: s.fb, fighting: s.fi });
+    Object.assign(g, { minutes: s.mi, day: s.d, money: s.mo, love: s.lv, stats: s.st, inv: s.inv, water: s.wa, raining: s.r, blessed: s.b, dating: s.dt, engaged: s.en, married: s.ma, cutscene: s.cs, flashback: s.fb, fighting: s.fi });
     g.seen = new Set(s.se);
     if (s.lk) { g.looks = s.lk; g.ele.sheet = charSheet(g.looks.ele); g.ela.sheet = charSheet(g.looks.ela); }
     const actors = [g.ele, g.ela, ...g.npcs];
@@ -167,7 +167,7 @@ export class ClientNet {
       const a = actors[i]; if (!a) return;
       this.targets[i] = { x: st.x, y: st.y };
       if (snap || Math.hypot(a.x - st.x, a.y - st.y) > 64) { a.x = st.x; a.y = st.y; }
-      a.dir = st.d; a.moving = st.m; a.anim = st.an; a.emote = st.e; a.atk = st.k; a.hurt = st.h; a.tool = st.tl; a.fishing = st.f; a.visible = st.v;
+      a.riding = st.rd; a.garupa = st.gp; a.dir = st.d; a.moving = st.m; a.anim = st.an; a.emote = st.e; a.atk = st.k; a.hurt = st.h; a.tool = st.tl; a.fishing = st.f; a.visible = st.v;
     });
     g.foes = s.f.map((f: any) => ({ name: f.n, x: f.x, y: f.y, hp: f.hp, max: f.mx, boss: f.b, hurt: f.h, cool: 0, anim: f.an, kx: 0, ky: 0, dead: f.d }));
     for (const f of s.fl) g.floaters.push({ ...f });

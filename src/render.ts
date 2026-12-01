@@ -26,9 +26,10 @@ export class Renderer {
     for (let v = 0; v < 6; v++) { this.spr['tree' + v] = A.tree(se, 0, v); this.spr['palm' + v] = A.palm(v); }
     Object.assign(this.spr, {
       rock: A.rock(false), weed: A.weed(se, 1), bush: A.bush(se, false), bushB: A.bush(se, true), lamp: A.lamp(), fenceh: A.fence(true), fencev: A.fence(false),
-      bench: A.bench(), bin: A.shippingBin(), farol: A.farol(), net: A.net(), flag: A.flag(), buoy: A.buoy(), kiosk: A.kiosk(), sign: A.signPost(), board: A.rack(), deck: A.deckLantern(),
+      busstop: A.busStop(), bikeS: A.bikeSprite(true), bikeF: A.bikeSprite(false), bench: A.bench(), bin: A.shippingBin(), farol: A.farol(), net: A.net(), flag: A.flag(), buoy: A.buoy(), kiosk: A.kiosk(), sign: A.signPost(), board: A.rack(), deck: A.deckLantern(),
     });
-    for (let v = 0; v < 4; v++) this.spr['umbrella' + v] = A.umbrella(v);
+    for (let v = 0; v < 4; v++) { this.spr['umbrella' + v] = A.umbrella(v); this.spr['boulder' + v] = A.boulder(v); }
+    const flip = A.canvas(30, 18); const fx = A.ctx2d(flip); fx.translate(30, 0); fx.scale(-1, 1); fx.drawImage(this.spr.bikeS, 0, 0); this.spr.bikeSL = flip;
     for (const c of CROPS) this.crops[c.id] = [0, 1, 2, 3, 4].map(s => A.cropSprite(c, s));
     this.foeFrames.push(A.shadowFoe(false, 0), A.shadowFoe(false, 1)); this.bossFrames.push(A.shadowFoe(true, 0), A.shadowFoe(true, 1));
     const gx = A.ctx2d(this.grain); const d = gx.createImageData(128, 128); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } gx.putImageData(d, 0, 0);
@@ -92,6 +93,8 @@ export class Renderer {
         case 'buoy': s = this.spr.buoy; ox = 4; oy = 4 + Math.round(Math.sin(t * 2 + tx)); sortY = Y; break;
         case 'kiosk': s = this.spr.kiosk; ox = -9; oy = -16; break;
         case 'sign': s = this.spr.sign; oy = -4; break;
+        case 'boulder': s = this.spr['boulder' + (o.v % 4)]; ox = -3; oy = -2; break;
+        case 'busstop': s = this.spr.busstop; ox = -9; oy = -18; break;
         case 'board': s = this.spr.board; ox = -3; oy = -16; break;
         case 'deck': s = this.spr.deck; ox = 3; oy = -6; break;
         case 'forage': { const ic = this.icon(o.item!); list.push({ y: Y + 8, f: () => { x.globalAlpha = 0.95; x.drawImage(ic, X, Y + Math.round(Math.sin(t * 2 + tx) * 1)); x.globalAlpha = 1; } }); continue; }
@@ -149,6 +152,7 @@ export class Renderer {
       const X = tx * T, Y = ty * T; const calm = tx >= CALM.x0 && tx < CALM.x1 && ty >= CALM.y0 && ty < CALM.y1;
       x.fillStyle = calm ? '#4aa8c8' : gg === G.Deep ? (ty > 50 ? '#1f5288' : '#2a6098') : '#3a8ab8'; x.fillRect(X, Y, T, T);
       for (let k = 0; k < 3; k++) { const ph = t * 1.2 + tx * 0.9 + ty * 1.7 + k * 2.1; const wx = ((Math.sin(ph) * 0.5 + 0.5) * 12) | 0; x.fillStyle = 'rgba(190,235,255,.35)'; x.fillRect(X + wx, Y + 3 + k * 5, 4, 1); }
+      if (g.fullMoon && g.daylight < 0.5 && ty >= shoreY(tx) && Math.sin(t * 3 + tx * 7.1 + ty * 3.3) > 0.7) { x.fillStyle = 'rgba(255,255,235,.8)'; x.fillRect(X + ((tx * 5 + ty * 3) % 12), Y + ((tx * 3) % 12), 3, 1); }
       // ocean swell lines
       if (ty >= shoreY(tx) && !calm) { const sw = Math.sin(t * 0.9 - ty * 0.9 + tx * 0.12); if (sw > 0.85) { x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(X, Y + 6, T, 2); } }
     }
@@ -166,8 +170,14 @@ export class Renderer {
     const s = a.sheet.frames[a.dir][fr];
     this.shadow(x, a.x, a.y, 6);
     if (a.hurt > 0 && Math.floor(a.hurt * 20) % 2) x.globalAlpha = 0.4;
+    if (a.riding) {
+      const side = a.dir === 'left' || a.dir === 'right'; const bk = side ? (a.dir === 'left' ? this.spr.bikeSL : this.spr.bikeS) : this.spr.bikeF;
+      x.drawImage(bk, Math.round(a.x - bk.width / 2), Math.round(a.y - bk.height + 3));
+    }
+    const lift = a.riding || a.garupa ? 5 : 0;
     const inSea = g.world.g(Math.floor(a.x / T), Math.floor((a.y - 2) / T)) === G.Water;
     if (inSea) x.drawImage(s, 0, 0, s.width, s.height - 8, Math.round(a.x - s.width / 2), Math.round(a.y - s.height + 8), s.width, s.height - 8);
+    else if (lift) { x.drawImage(s, 0, 0, s.width, s.height - 6, Math.round(a.x - s.width / 2), Math.round(a.y - s.height + 2 - lift), s.width, s.height - 6); }
     else x.drawImage(s, Math.round(a.x - s.width / 2), Math.round(a.y - s.height + 2));
     x.globalAlpha = 1;
     if (a.atk > 0.12) { x.fillStyle = 'rgba(255,240,180,.8)'; const fx = a.x + (a.dir === 'right' ? 12 : a.dir === 'left' ? -14 : -1), fy = a.y - 14 + (a.dir === 'down' ? 8 : a.dir === 'up' ? -10 : 0); x.fillRect(fx, fy, 3, 3); x.fillRect(fx - 2, fy + 1, 7, 1); }
@@ -215,7 +225,7 @@ export class Renderer {
     if (d >= 0.99 && !sunset && !g.raining) return;
     const L = this.lx, W = this.W, H = this.H;
     L.globalCompositeOperation = 'source-over';
-    const night = [52, 62, 120], day = [255, 255, 255], dusk = [255, 196, 150];
+    const night = g.fullMoon ? [88, 100, 158] : [52, 62, 120], day = [255, 255, 255], dusk = [255, 196, 150];
     let c = day.map((v, i) => v * d + night[i] * (1 - d));
     if (sunset) { const k = Math.sin((h - 16.3) / 3 * Math.PI); c = c.map((v, i) => v * (1 - k * 0.5) + dusk[i] * k * 0.5); }
     if (g.raining) c = c.map(v => v * 0.82);

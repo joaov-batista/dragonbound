@@ -90,6 +90,7 @@ function drawChar(x: CanvasRenderingContext2D, _ox: number, dir: Dir, frame: num
   if (!side && dir === 'down') { P(skin, 9, 16, 2, 1); P(shirtD, 8, 17, 1, 1); P(shirtD, 11, 17, 1, 1); }
   if (L.apron) { P(L.apron, 7, 19, 6, 5); P(shade(L.apron, -0.15), 7, 23, 6, 1); }
   if (L.outfit === 6) { P('#ffd84a', 9, 19, 2, 3); P('#ffd84a', 8, 20, 4, 1); } // Surfistas de Cristo tee: little cross
+  if (L.necklace && dir === 'down') { P('#2a1a1a', 8, 16, 1, 1); P('#2a1a1a', 11, 16, 1, 1); P('#2a1a1a', 9, 17, 2, 1); P('#f4f4f4', 9, 18, 2, 3); P('#5ac8f0', 9, 19, 2, 1); } // colar de prancha
   // --- arms
   const sw = side ? 0 : step;
   if (!side) {
@@ -196,6 +197,8 @@ export function itemIcon(id: string): Cv {
   else if (id === 'chocolate') { P('#6a3a20', 3, 3, 10, 11); P('#8a5030', 4, 4, 4, 4); P('#8a5030', 9, 4, 3, 4); P('#8a5030', 4, 9, 4, 4); P('#c83040', 3, 9, 10, 2); }
   else if (id === 'acai') { P('#e8e0f0', 3, 6, 10, 8); P('#4a1a5a', 3, 4, 10, 4); P('#f0d050', 5, 3, 2, 2); P('#ffffff', 9, 3, 2, 2); P('#d03040', 7, 2, 2, 2); P('#c0b8d0', 4, 13, 8, 1); }
   else if (id === 'acaraje') { P('#d88a30', 2, 6, 12, 7); P('#f0b050', 3, 6, 6, 2); P('#e85a30', 4, 8, 8, 2); P('#f0e070', 5, 9, 2, 1); P('#7ab040', 9, 8, 2, 1); }
+  else if (id === 'bike') { x.strokeStyle = '#26171c'; x.lineWidth = 1; for (const cx of [4, 12]) { x.beginPath(); x.arc(cx, 11, 3, 0, 7); x.stroke(); } P('#e8483a', 4, 8, 8, 1); P('#e8483a', 7, 8, 1, 4); P('#e8483a', 11, 6, 1, 5); P('#3a3a44', 6, 6, 3, 1); P('#3a3a44', 10, 5, 3, 1); }
+  else if (id === 'colar') { P('#2a1a1a', 4, 2, 1, 6); P('#2a1a1a', 11, 2, 1, 6); P('#2a1a1a', 5, 8, 6, 1); P('#f4f4f4', 7, 9, 2, 6); P('#5ac8f0', 7, 11, 2, 1); }
   else if (id === 'nabo') { P('#3d8a3a', 6, 1, 1, 4); P('#5fae4a', 8, 1, 2, 4); P('#e9e2f0', 4, 5, 8, 7); P('#b65fa0', 4, 5, 8, 2); P('#e9e2f0', 7, 12, 2, 2); }
   else if (id === 'batata') { P('#c79a5a', 3, 5, 10, 7); P('#c79a5a', 4, 4, 8, 9); P('#a77a3a', 6, 7, 1, 1); P('#a77a3a', 10, 9, 1, 1); P('#e0bc80', 5, 5, 3, 1); }
   else if (id === 'morango') { P('#3d8a3a', 5, 2, 6, 2); P('#e0384a', 4, 4, 8, 6); P('#e0384a', 5, 10, 6, 2); P('#e0384a', 7, 12, 2, 1); P('#ffe680', 6, 6); P('#ffe680', 9, 7); P('#ffe680', 7, 9); P('#ff8090', 5, 5, 2, 1); }
@@ -488,4 +491,34 @@ export function shadowFoe(boss: boolean, frame: number): Cv {
   if (boss) { x.fillStyle = '#d8a030'; x.fillRect(4, 0, 2, 3); x.fillRect(8, 0, 2, 2); x.fillRect(12, 0, 2, 3); }
   x.restore();
   return outline(c, '#0a0410');
+}
+
+export function boulder(v: number): Cv {
+  const c = canvas(22, 18); const x = ctx2d(c); srand(v + 3);
+  const P = (col: string, X: number, Y: number, w = 1, h = 1) => px(x, col, X, Y, w, h);
+  P('#7a746c', 2, 6, 18, 11); P('#7a746c', 4, 3, 14, 3); P('#7a746c', 6, 1, 9, 2);
+  P('#a49c90', 5, 3, 7, 3); P('#a49c90', 4, 6, 5, 4); P('#8e877c', 12, 6, 5, 5); P('#5a554e', 2, 14, 18, 3); P('#4a7a4a', 8, 1, 3, 1);
+  for (let i = 0; i < 5; i++) P('#5a554e', 4 + Math.floor(rnd() * 14), 6 + Math.floor(rnd() * 8), 2, 1);
+  return outline(c);
+}
+export function busStop(): Cv {
+  const c = canvas(34, 34); const x = ctx2d(c);
+  const P = (col: string, X: number, Y: number, w = 1, h = 1) => px(x, col, X, Y, w, h);
+  P('#3a3a44', 2, 8, 2, 24); P('#3a3a44', 28, 8, 2, 24); P('#2a6a8a', 0, 4, 32, 5); P('#4a9aba', 0, 4, 32, 1);
+  P('rgba(180,220,240,.5)', 4, 9, 24, 12); P('#8a5a30', 5, 23, 22, 3); P('#6a4224', 6, 26, 2, 5); P('#6a4224', 24, 26, 2, 5);
+  P('#f0d050', 30, 0, 4, 10); P('#2a2a34', 31, 2, 2, 1); P('#2a2a34', 31, 5, 2, 3);
+  return outline(c);
+}
+export function bikeSprite(side: boolean): Cv {
+  if (side) {
+    const c = canvas(30, 18); const x = ctx2d(c); x.strokeStyle = '#26171c'; x.lineWidth = 2;
+    for (const cx of [7, 23]) { x.beginPath(); x.arc(cx, 12, 5, 0, 7); x.stroke(); }
+    x.fillStyle = '#9a9aa4'; x.fillRect(6, 11, 2, 2); x.fillRect(22, 11, 2, 2);
+    x.fillStyle = '#e8483a'; x.fillRect(8, 7, 13, 2); x.fillRect(13, 7, 2, 6); x.fillRect(20, 4, 2, 8); x.fillRect(7, 8, 2, 4);
+    x.fillStyle = '#3a3a44'; x.fillRect(5, 5, 6, 2); x.fillRect(19, 3, 5, 2); x.fillStyle = '#6a4224'; x.fillRect(2, 7, 7, 1);
+    return c;
+  }
+  const c = canvas(10, 22); const x = ctx2d(c);
+  x.fillStyle = '#26171c'; x.fillRect(4, 0, 3, 7); x.fillRect(4, 15, 3, 7); x.fillStyle = '#e8483a'; x.fillRect(4, 5, 2, 12); x.fillStyle = '#3a3a44'; x.fillRect(0, 4, 10, 2);
+  return c;
 }
