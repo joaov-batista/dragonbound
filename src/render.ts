@@ -256,26 +256,16 @@ export class Renderer {
     for (let i = 0; i < 120; i++) { const rx = ((i * 73 + t * 60) % (this.W + 40)) - 20, ry = ((i * 151 + t * 260) % (this.H + 20)) - 10; x.moveTo(rx, ry); x.lineTo(rx - 2, ry + 6); }
     x.stroke();
   }
+  // clean, bright farm-game look: only a warm tint at golden hour and a very light edge shade
   grade(g: Game, x: CanvasRenderingContext2D, mini: boolean) {
-    const W = this.W, H = this.H;
-    x.setTransform(1, 0, 0, 1, 0, 0);
-    // warm cinematic grade
-    x.globalCompositeOperation = 'soft-light'; const gr = x.createLinearGradient(0, 0, 0, H);
-    const h = g.hour; const gold = h > 16 && h < 19;
-    gr.addColorStop(0, gold ? 'rgba(255,170,90,.45)' : 'rgba(255,220,180,.25)'); gr.addColorStop(1, gold ? 'rgba(120,60,140,.3)' : 'rgba(60,90,140,.2)');
-    x.fillStyle = gr; x.fillRect(0, 0, W, H);
-    // god rays by day
-    if (!mini && g.daylight > 0.9 && !g.raining) {
-      x.globalCompositeOperation = 'screen';
-      for (let i = 0; i < 3; i++) { const bx = ((i * 170 + g.time * 4) % (W + 200)) - 100; const ry = x.createLinearGradient(bx, 0, bx + 60, H); ry.addColorStop(0, 'rgba(255,245,210,.10)'); ry.addColorStop(1, 'rgba(255,245,210,0)'); x.fillStyle = ry; x.beginPath(); x.moveTo(bx, 0); x.lineTo(bx + 40, 0); x.lineTo(bx + 130, H); x.lineTo(bx + 60, H); x.fill(); }
-    }
-    // vignette
+    const W = this.W, H = this.H; x.setTransform(1, 0, 0, 1, 0, 0);
+    if (mini) return;
+    const h = g.hour;
+    if (h > 16.3 && h < 18.8) { x.globalCompositeOperation = 'soft-light'; x.fillStyle = 'rgba(255,170,90,.35)'; x.fillRect(0, 0, W, H); }
     x.globalCompositeOperation = 'multiply';
-    const v = x.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
-    v.addColorStop(0, 'rgba(255,255,255,1)'); v.addColorStop(1, g.flashback ? 'rgba(90,60,40,1)' : 'rgba(70,50,80,1)'); x.fillStyle = v; x.fillRect(0, 0, W, H);
-    // film grain
-    x.globalCompositeOperation = 'overlay'; x.globalAlpha = g.flashback ? 0.16 : 0.06;
-    const ox = Math.random() * 128 | 0, oy = Math.random() * 128 | 0; for (let yy = -oy; yy < H; yy += 128) for (let xx = -ox; xx < W; xx += 128) x.drawImage(this.grain, xx, yy);
-    x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+    const v = x.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.55, W / 2, H / 2, Math.max(W, H) * 0.8);
+    v.addColorStop(0, 'rgba(255,255,255,1)'); v.addColorStop(1, g.flashback ? 'rgba(200,170,130,1)' : 'rgba(225,215,230,1)'); x.fillStyle = v; x.fillRect(0, 0, W, H);
+    x.globalCompositeOperation = 'source-over';
   }
+
 }

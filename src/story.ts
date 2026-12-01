@@ -7,7 +7,7 @@
 export const TITLE = 'Nós Dois';
 export const SUBTITLE = 'uma história de amor em Salvador';
 
-export interface Look { skin: number; hair: number; hairStyle: number; outfit: number; dress?: boolean; board?: number; board2?: number; necklace?: boolean }
+export interface Look { skin: number; hair: number; hairStyle: number; outfit: number; dress?: boolean; board?: number; board2?: number; necklace?: boolean; surfSuit?: number }
 export const DEFAULT_NAMES = { ele: 'João', ela: 'Kessia' };
 export const DEFAULT_LOOK_ELE: Look = { skin: 0, hair: 1, hairStyle: 0, outfit: 0, board: 1, board2: 0 }; // branco, corte social
 // cabelos que cada um pode usar na loja Surfistas de Cristo

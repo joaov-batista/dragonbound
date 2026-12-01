@@ -39,7 +39,7 @@ export const OUTFIT = ['#3f6fb0', '#3d8a5a', '#b84a4a', '#d97aa0', '#e0b04a', '#
 export const BOARDS = ['#f0f0f0', '#ff7a5a', '#5ac8f0', '#ffd84a', '#ff8ac8', '#7ad87a', '#2a2a34', '#c8a070'];
 export const HAIR_NAMES = ['Corte social', 'Longo', 'Coque', 'Liso curto', 'Tranças'];
 export const PANTS = ['#2f3550', '#4a3a2c', '#3a2e3e', '#5a4632', '#2f3550', '#3a3a44'];
-export interface CharLook extends Look { dress?: boolean; apron?: string; beard?: boolean; old?: boolean }
+export interface CharLook extends Look { dress?: boolean; apron?: string; beard?: boolean; old?: boolean; surf?: boolean }
 
 export type Dir = 'down' | 'up' | 'left' | 'right';
 export const CW = 20, CH = 32;
@@ -69,40 +69,47 @@ function drawChar(x: CanvasRenderingContext2D, _ox: number, dir: Dir, frame: num
   }
   if (side && st === 4) { braid(5, 10, 13); braid(6, 11, 12); braid(7, 10, 11); }
   if (side && st === 1) P(hair, 5, 10, 5, 12);
-  // --- legs
-  if (L.dress) {
-    for (let r = 0; r < 7; r++) P(r === 6 ? shirtD : shirt, 6 - (r >> 1), 21 + r, 8 + (r >> 1) * 2, 1);
-    P(shirtL, 6, 21, 1, 5);
-    if (!side) { P(skin, 7, 28, 2, 2 - Math.max(0, step)); P(skin, 11, 28, 2, 2 - Math.max(0, -step)); P('#5a3a2a', 7, 30 - Math.max(0, step), 2, 1); P('#5a3a2a', 11, 30 - Math.max(0, -step), 2, 1); }
-    else { P(skin, 8 + step, 28, 2, 2); P(skinD, 10 - step, 28, 2, 2); P('#5a3a2a', 8 + step, 30, 3, 1); P('#5a3a2a', 10 - step, 30, 3, 1); }
+  // --- legs (slim)
+  const surf = !!L.surf; const sleeve = surf ? shirt : shirtD;
+  if (L.dress && !surf) {
+    for (let r = 0; r < 7; r++) P(r === 6 ? shirtD : shirt, 7 - (r >> 2), 21 + r, 6 + (r >> 2) * 2, 1);
+    P(shirtL, 7, 21, 1, 5);
+    if (!side) { P(skin, 8, 28, 1, 2 - Math.max(0, step)); P(skin, 11, 28, 1, 2 - Math.max(0, -step)); P('#5a3a2a', 8, 30 - Math.max(0, step), 2, 1); P('#5a3a2a', 10, 30 - Math.max(0, -step), 2, 1); }
+    else { P(skin, 9 + step, 28, 1, 2); P(skinD, 10 - step, 28, 1, 2); P('#5a3a2a', 9 + step, 30, 2, 1); P('#5a3a2a', 10 - step, 30, 2, 1); }
   } else {
+    const shortsH = surf ? (L.dress ? 1 : 3) : 6; const legC = surf ? skin : pants; const shoe = surf ? skinD : '#4a2e22';
+    const bottom = surf ? (L.dress ? '#e8486a' : shade(shirt, -0.35)) : pants;
     if (!side) {
-      P(pants, 6, 23, 4, 6 - Math.max(0, step)); P(pants, 10, 23, 4, 6 - Math.max(0, -step)); P(shade(pants, -0.25), 9, 24, 2, 4);
-      P('#4a2e22', 6, 29 - Math.max(0, step), 4, 2); P('#4a2e22', 10, 29 - Math.max(0, -step), 4, 2); P('#7a5040', 6, 29 - Math.max(0, step), 2, 1); P('#7a5040', 10, 29 - Math.max(0, -step), 2, 1);
+      P(legC, 7, 23, 3, 6 - Math.max(0, step)); P(legC, 10, 23, 3, 6 - Math.max(0, -step));
+      P(bottom, 7, 23, 6, shortsH); if (!surf) P(shade(pants, -0.25), 9, 24, 2, 4); else P(shade(skin, -0.12), 10, 23 + shortsH, 1, 5 - shortsH);
+      P(shoe, 7, 29 - Math.max(0, step), 3, 2); P(shoe, 10, 29 - Math.max(0, -step), 3, 2);
+      if (!surf) { P('#7a5040', 7, 29 - Math.max(0, step), 1, 1); P('#7a5040', 10, 29 - Math.max(0, -step), 1, 1); }
     } else {
-      P(shade(pants, -0.2), 8 - step * 2, 23, 4, 6); P(pants, 8 + step * 2, 23, 4, 6);
-      P('#4a2e22', 8 - step * 2, 29, 5, 2); P('#4a2e22', 8 + step * 2, 29, 5, 2);
+      P(surf ? skinD : shade(pants, -0.2), 8 - step * 2, 23, 3, 6); P(legC, 8 + step * 2, 23, 3, 6);
+      P(bottom, 7, 23, 5, shortsH);
+      P(shoe, 8 - step * 2, 29, 4, 2); P(shoe, 8 + step * 2, 29, 4, 2);
     }
   }
-  // --- torso with rounded shoulders
-  const tb = L.dress ? 21 : 23;
-  P(shirt, 6, 16, 8, 1); P(shirt, 5, 17, 10, tb - 17); P(shirtL, 6, 17, 2, tb - 18); P(shirtD, 13, 17, 2, tb - 17); P(shirtD, 5, tb - 1, 10, 1);
+  // --- torso with rounded shoulders (slim)
+  const tb = L.dress && !surf ? 21 : 23;
+  P(shirt, 7, 16, 6, 1); P(shirt, 6, 17, 8, tb - 17); P(shirtL, 7, 17, 1, tb - 18); P(shirtD, 13, 17, 1, tb - 17); P(shirtD, 6, tb - 1, 8, 1);
   if (!side && dir === 'down') { P(skin, 9, 16, 2, 1); P(shirtD, 8, 17, 1, 1); P(shirtD, 11, 17, 1, 1); }
-  if (L.apron) { P(L.apron, 7, 19, 6, 5); P(shade(L.apron, -0.15), 7, 23, 6, 1); }
-  if (L.outfit === 6) { P('#ffd84a', 9, 19, 2, 3); P('#ffd84a', 8, 20, 4, 1); } // Surfistas de Cristo tee: little cross
+  if (surf) { P(shirtL, 7, 18, 6, 1); P('#ffffff', 9, 20, 2, 1); } // lycra stripe
+  if (L.apron && !surf) { P(L.apron, 8, 19, 4, 4); P(shade(L.apron, -0.15), 8, 22, 4, 1); }
+  if (L.outfit === 6 && !surf) { P('#ffd84a', 9, 19, 2, 3); P('#ffd84a', 8, 20, 4, 1); } // Surfistas de Cristo tee: little cross
   if (L.necklace && dir === 'down') { P('#2a1a1a', 8, 16, 1, 1); P('#2a1a1a', 11, 16, 1, 1); P('#2a1a1a', 9, 17, 2, 1); P('#f4f4f4', 9, 18, 2, 3); P('#5ac8f0', 9, 19, 2, 1); } // colar de prancha
-  // --- arms
-  const sw = side ? 0 : step;
+  // --- arms (thin; lycra has long sleeves)
+  const sw = side ? 0 : step; const armLen = surf ? 6 : 4;
   if (!side) {
-    if (tool) { P(shirtD, 4, 17, 2, 3); P(shirtD, 14, 17, 2, 3); P(skin, 6, 20, 3, 2); P(skin, 11, 20, 3, 2); }
-    else { P(shirtD, 3, 17 + sw, 2, 5); P(skin, 3, 22 + sw, 2, 2); P(skinD, 4, 23 + sw); P(shirtD, 15, 17 - sw, 2, 5); P(skin, 15, 22 - sw, 2, 2); P(skinD, 15, 23 - sw); }
+    if (tool) { P(sleeve, 5, 17, 1, 3); P(sleeve, 14, 17, 1, 3); P(skin, 7, 20, 2, 2); P(skin, 11, 20, 2, 2); }
+    else { P(skinD, 4, 17 + sw, 2, 7); P(sleeve, 4, 17 + sw, 2, armLen); P(skin, 4, 21 + sw + (surf ? 2 : 0), 1, surf ? 1 : 2); P(skinD, 14, 17 - sw, 2, 7); P(sleeve, 14, 17 - sw, 2, armLen); P(skin, 15, 21 - sw + (surf ? 2 : 0), 1, surf ? 1 : 2); }
   } else {
-    if (tool) { P(shirtD, 10, 17, 5, 2); P(skin, 15, 17, 2, 2); }
-    else { P(shirtD, 9 + step, 17, 3, 5); P(skin, 9 + step, 22, 3, 2); }
+    if (tool) { P(sleeve, 10, 17, 5, 2); P(skin, 15, 17, 2, 2); }
+    else { P(skin, 9 + step, 17, 2, 7); P(sleeve, 9 + step, 17, 2, armLen); }
   }
   // --- neck + round head
   P(skinD, 9, 14, 2, 2);
-  const hcx = side ? 10.5 : 10, hcy = 9, hr = 6.6;
+  const hcx = side ? 10.5 : 10, hcy = 9, hr = 6.3;
   ell(hcx, hcy, hr, hr * 0.98, (_X, _Y, nx, ny) => nx > 0.55 || ny > 0.62 ? skinD : nx < -0.35 && ny < -0.2 ? skinL : skin);
   // ears
   if (!side) { P(skin, 3, 9, 1, 2); P(skinD, 16, 9, 1, 2); } else P(skinD, dir === 'right' ? 7 : 7, 9, 2, 2);
@@ -263,8 +270,13 @@ export function drawGround(x: CanvasRenderingContext2D, g: G, tx: number, ty: nu
   const P = (c: string, a: number, b: number, w = 1, hh = 1) => { x.fillStyle = c; x.fillRect(X + a, Y + b, w, hh); };
   if (g === G.Grass) {
     P(se.grass, 0, 0, T, T);
-    for (let i = 0; i < 7; i++) { const a = Math.floor(h(i) * 15), b = Math.floor(h(i + 9) * 14); P(se.grass2, a, b, 1, 2); P(shade(se.grass, -0.12), a + 1, b + 1, 1, 1); }
-    if (h(40) < 0.12) { const a = 2 + Math.floor(h(41) * 10), b = 2 + Math.floor(h(42) * 10); P(se.flower[Math.floor(h(43) * 4)], a, b, 2, 2); P('#ffe680', a, b); }
+    const dark = shade(se.grass, -0.16), light = se.grass2;
+    for (let i = 0; i < 3; i++) { // little grass tufts
+      const a = 1 + Math.floor(h(i) * 12), b = 2 + Math.floor(h(i + 9) * 11);
+      P(dark, a, b + 1); P(dark, a + 2, b + 1); P(dark, a + 1, b + 2); P(light, a, b); P(light, a + 2, b);
+    }
+    if (h(30) < 0.35) P(light, Math.floor(h(31) * 14), Math.floor(h(32) * 14), 2, 1);
+    if (h(40) < 0.1) { const a = 2 + Math.floor(h(41) * 10), b = 2 + Math.floor(h(42) * 10); P(se.flower[Math.floor(h(43) * 4)], a, b, 2, 2); P('#ffe680', a, b); }
     return;
   }
   const base: Record<number, [string, string]> = {

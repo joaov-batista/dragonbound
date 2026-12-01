@@ -45,7 +45,7 @@ const TEMPLATE = `
 </div>
 <div class="stickzone"></div><div class="stick"><div class="knob"></div></div>
 <div class="touchbtns"><button class="btnSwap round">⇄</button><button class="btnRun round">»</button><button class="btnA">Ação</button></div>
-<div class="minihud"><b class="mtitle"></b><span class="mscore"></span><div class="mmsg"></div><div class="mbar bar"><i></i></div><div class="mpop"><i class="zone"></i><i class="cursor"></i></div><small class="mhint"></small><button class="mquit round">✕</button></div>
+<div class="minihud"><b class="mtitle"></b><div class="minfo"></div><span class="mscore"></span><div class="mcombo"></div><div class="mmsg"></div><div class="mtrick"><b></b><small></small></div><div class="mnotes"></div><div class="mbar bar"><i></i></div><div class="mpop"><i class="zone"></i><i class="cursor"></i></div><small class="mhint"></small><button class="mquit round">✕</button></div>
 <div class="bossbar"><i></i><span>IMORALIDADE</span></div>
 <div class="toasts"></div>
 <div class="area"></div>
@@ -205,7 +205,10 @@ export class UI implements GameUI {
       const hd = seat.mini.hud; this.q('mtitle').textContent = hd.title; this.q('mscore').textContent = hd.score; this.q('mmsg').textContent = hd.msg; this.q('mhint').textContent = hd.hint;
       const b1 = this.q('mbar'); b1.style.display = hd.bar >= 0 ? '' : 'none'; (b1.firstChild as HTMLElement).style.width = Math.min(100, hd.bar * 100) + '%';
       const b2 = this.q('mpop'); b2.style.display = hd.bar2 >= 0 ? '' : 'none'; (b2.querySelector('.cursor') as HTMLElement).style.left = hd.bar2 * 100 + '%';
-      const zone = b2.querySelector('.zone') as HTMLElement; const zw = seat.mini.opt.board === 'long' ? 40 : 26; zone.style.left = (50 - zw / 2) + '%'; zone.style.width = zw + '%';
+      const zone = b2.querySelector('.zone') as HTMLElement; const zw = Math.max(8, Math.min(60, (hd.zone ?? 0.3) * 100)); zone.style.left = (50 - zw / 2) + '%'; zone.style.width = zw + '%';
+      this.q('minfo').textContent = hd.info ?? ''; this.q('mcombo').textContent = hd.combo ?? ''; this.q('mnotes').textContent = hd.notes ?? '';
+      b1.classList.toggle('power', seat.mini.kind === 'surf' && (seat.mini.phase === 'ride' || seat.mini.phase === 'air'));
+      const tr = this.q('mtrick'); if (hd.popId && tr.dataset.id !== String(hd.popId)) { tr.dataset.id = String(hd.popId); (tr.firstChild as HTMLElement).textContent = hd.pop; (tr.lastChild as HTMLElement).textContent = hd.popSub; tr.classList.toggle('big', !!hd.popBig); tr.classList.remove('on'); void tr.offsetWidth; tr.classList.add('on'); }
     }
     const boss = g.foes.find(f => f.boss && !f.dead); if (boss) (this.q('bossbar').firstElementChild as HTMLElement).style.width = boss.hp / boss.max * 100 + '%';
   }
@@ -233,7 +236,7 @@ export class UI implements GameUI {
   }
   lookShop(g: Game) {
     const m = this.modal('Loja Surfistas de Cristo ✝', true); const seat = g.seat;
-    let who: 'ele' | 'ela' = seat.who; let tab: 'hair' | 'outfit' | 'board' | 'board2' | 'dress' = 'board';
+    let who: 'ele' | 'ela' = seat.who; let tab: 'hair' | 'outfit' | 'board' | 'board2' | 'dress' | 'surf' = g.looks[seat.who].surfSuit === undefined ? 'surf' : 'board';
     const render = () => {
       if (!m.card.isConnected) return;
       const opts = g.lookOptions(who);
@@ -242,12 +245,12 @@ export class UI implements GameUI {
       for (const w of ['ele', 'ela'] as const) { const b = el('button', 'tab' + (w === who ? ' on' : ''), `<img src="${portraitUrl(g.looks[w])}"> ${esc(g.names[w])}`); b.onclick = () => { who = w; if (w === 'ela' && tab === 'board2') tab = 'board'; render(); }; tabs.appendChild(b); }
       m.body.appendChild(tabs);
       const cats = el('div', 'tabs');
-      const names: Record<string, string> = { board: who === 'ele' ? 'Prancinha' : 'Long', board2: 'Long', outfit: 'Roupas', hair: 'Cabelos', dress: 'Estilo' };
-      for (const k of ['board', 'board2', 'outfit', 'hair', 'dress'] as const) { if (!opts[k].length) continue; const b = el('button', 'tab' + (k === tab ? ' on' : ''), names[k]); b.onclick = () => { tab = k; render(); }; cats.appendChild(b); }
+      const names: Record<string, string> = { surf: 'Roupa de surf', board: who === 'ele' ? 'Prancinha' : 'Long', board2: 'Long', outfit: 'Roupas', hair: 'Cabelos', dress: 'Estilo' };
+      for (const k of ['surf', 'board', 'board2', 'outfit', 'hair', 'dress'] as const) { if (!opts[k].length) continue; const b = el('button', 'tab' + (k === tab ? ' on' : ''), names[k]); b.onclick = () => { tab = k; render(); }; cats.appendChild(b); }
       m.body.appendChild(cats);
       const list = el('div', 'grid'); m.body.appendChild(list);
       for (const o of opts[tab]) {
-        const sw = tab === 'outfit' ? `<i class="sw" style="background:${OUTFIT[o.v]}"></i>` : tab.startsWith('board') ? `<i class="sw board" style="background:${BOARDS[o.v]}"></i>` : '';
+        const sw = tab === 'outfit' || tab === 'surf' ? `<i class="sw" style="background:${OUTFIT[o.v]}"></i>` : tab.startsWith('board') ? `<i class="sw board" style="background:${BOARDS[o.v]}"></i>` : '';
         const b = el('button', 'row' + (o.on ? ' owned' : ''), `${sw}<div><b>${esc(o.name)}</b><small>${o.on ? 'Usando' : o.price ? o.price + 'g' : 'Grátis'}</small></div>`);
         b.onclick = () => { if (o.on) return; g.useSeat(seat); g.cmd({ c: 'look', who, kind: tab, v: o.v, price: o.price }); setTimeout(render, 220); };
         list.appendChild(b);

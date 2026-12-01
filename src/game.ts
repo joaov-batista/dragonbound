@@ -564,6 +564,7 @@ export class Game {
       board: boards.map((n, i) => ({ v: i, name: (who === 'ele' ? 'Prancinha ' : 'Long ') + n.toLowerCase(), price: 150, on: (L.board ?? 0) === i })),
       board2: who === 'ele' ? boards.map((n, i) => ({ v: i, name: 'Long ' + n.toLowerCase(), price: 150, on: (L.board2 ?? 0) === i })) : [],
       dress: who === 'ela' ? [{ v: 1, name: 'Vestido', price: 0, on: !!L.dress }, { v: 0, name: 'Short', price: 0, on: !L.dress }] : [],
+      surf: [[0, 'azul'], [7, 'preta'], [8, 'turquesa'], [3, 'rosa'], [9, 'laranja'], [1, 'verde']].map(([v, n]) => ({ v: v as number, name: (who === 'ele' ? 'Lycra + bermuda ' : 'Lycra + biquíni ') + n, price: L.surfSuit === undefined ? 100 : 40, on: L.surfSuit === v })),
     };
   }
   // every UI purchase goes through here so co-op guests are validated by the host
@@ -576,10 +577,10 @@ export class Game {
     else if (c.c === 'miniDone') { this.seat.inMini = false; this.endMini(c.kind, c.score, c.opt); }
     else if (c.c === 'save') this.save();
   }
-  buyLook(who: 'ele' | 'ela', kind: 'hair' | 'outfit' | 'board' | 'board2' | 'dress', v: number, price: number) {
+  buyLook(who: 'ele' | 'ela', kind: 'hair' | 'outfit' | 'board' | 'board2' | 'dress' | 'surf', v: number, price: number) {
     if (this.money < price) { this.audio.sfx('fail'); this.ui.toast('Dinheiro insuficiente.'); return false; }
     this.money -= price; const L = this.looks[who];
-    if (kind === 'hair') L.hairStyle = v; else if (kind === 'outfit') L.outfit = v; else if (kind === 'board') L.board = v; else if (kind === 'board2') L.board2 = v; else L.dress = !!v;
+    if (kind === 'hair') L.hairStyle = v; else if (kind === 'outfit') L.outfit = v; else if (kind === 'board') L.board = v; else if (kind === 'board2') L.board2 = v; else if (kind === 'surf') L.surfSuit = v; else L.dress = !!v;
     const a = who === 'ele' ? this.ele : this.ela; a.sheet = charSheet(L);
     this.audio.sfx('coin'); this.save(); return true;
   }
@@ -588,6 +589,7 @@ export class Game {
   startSurf(spot: string) {
     if (this.hour < 5.5 || this.hour > 18.5) { this.ui.say(null, 'Tá escuro demais pra surfar. Volte de manhã!'); return; }
     if (this.me.energy < 15) { this.ui.toast('Sem energia pra remar. Comam algo!'); return; }
+    if (this.looks[this.active].surfSuit === undefined) { this.ui.say(null, `${this.names[this.active]} precisa de roupa de surf pra entrar na água! Compre na loja da Surfistas de Cristo (entre na casa → Loja → Roupa de surf).`); return; }
     const seat = this.seat;
     const opts = this.active === 'ele' ? ['Prancinha', 'Long', 'Cancelar'] : ['Long', 'Cancelar'];
     const sp = SPOTS[spot] ?? SPOTS.flamengo;
@@ -615,7 +617,7 @@ export class Game {
     if (kind === 'surf') {
       const key = opt.spot + '-' + opt.board; const best = this.surfBest[key] ?? 0; if (score > best) this.surfBest[key] = score;
       msg = `${who} surfou: ${score} pontos${score > best ? ' (recorde!)' : ''}. +${gain} saúde.`;
-      if (together && !this.surfedTogether) { this.surfedTogether = true; this.addLove(35); const o = this.active === 'ele' ? 'ela' : 'ele'; this.stats[o].saude = Math.min(100, this.stats[o].saude + gain); msg += ` Surf a dois! +amor, ${this.names[o]} também ganhou saúde.`; }
+      if (together && !this.surfedTogether && this.looks[this.active === 'ele' ? 'ela' : 'ele'].surfSuit !== undefined) { this.surfedTogether = true; this.addLove(35); const o = this.active === 'ele' ? 'ela' : 'ele'; this.stats[o].saude = Math.min(100, this.stats[o].saude + gain); msg += ` Surf a dois! +amor, ${this.names[o]} também ganhou saúde.`; }
       if (this.weekday === 'Sábado' && opt.spot === 'flamengo') { const prize = Math.round(score / 4); this.money += prize; msg += ` Prêmio do campeonato: ${prize}g!`; }
     } else if (kind === 'volei') msg = `Vôlei: ${score} pontos. +${gain} saúde pro ${who}.`;
     else msg = `Natação: ${score} pontos. +${gain} saúde pra ${who}.`;

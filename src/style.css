@@ -164,3 +164,17 @@ body.touch .slot { width: 34px; height: 34px; } body.touch .slot img { width: 28
 #app.split .pp { width: 128px; } #app.split .slot { width: 30px; height: 30px; } #app.split .slot img { width: 24px; height: 24px; }
 #app.split .dport { width: 80px; } #app.split .dport img { width: 64px; height: 54px; } #app.split .dialog { font-size: 16px; }
 #app.split .clock { min-width: 96px; font-size: 11px; } #app.split .money { min-width: 96px; } #app.split .btnMenu { right: calc(110px + env(safe-area-inset-right)); }
+
+/* surf hud */
+.minfo { font-size: 13px; text-shadow: 0 2px 0 var(--woodD); opacity: .95; }
+.mcombo { font-size: 15px; color: #7af0ff; text-shadow: 0 2px 0 var(--woodD); min-height: 18px; }
+.mnotes { position: absolute; left: 0; right: 0; bottom: calc(30px + env(safe-area-inset-bottom)); font-size: 14px; color: var(--hi); text-shadow: 0 2px 0 var(--woodD); }
+.mbar.power { background: #3a1a08; } .mbar.power i { background: linear-gradient(90deg, #ffd84a, #ff7a3a, #ff3a6a); }
+.mbar.power::before { content: 'POTÊNCIA'; position: absolute; margin-top: -16px; margin-left: -110px; font-size: 11px; letter-spacing: .2em; }
+.mbar { position: relative; }
+.mtrick { position: absolute; left: 0; right: 0; top: 24%; opacity: 0; pointer-events: none; }
+.mtrick b { display: block; font-size: 30px; color: #fff; text-shadow: 0 3px 0 var(--woodD), 3px 0 0 var(--woodD), -3px 0 0 var(--woodD), 0 -3px 0 var(--woodD); }
+.mtrick.big b { font-size: 42px; color: var(--hi); }
+.mtrick small { font-size: 15px; color: #fff; text-shadow: 0 2px 0 var(--woodD); }
+.mtrick.on { animation: trick 1.5s ease-out; }
+@keyframes trick { 0% { opacity: 0; transform: scale(.6); } 12% { opacity: 1; transform: scale(1.12); } 25% { transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-20px); } }
