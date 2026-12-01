@@ -1,57 +1,107 @@
-import Phaser from 'phaser';
-import { DEBUG, GAME_H, MAX_W, MIN_W } from './core/constants';
-import { settings } from './core/settings';
-import { game as state } from './core/state';
-import { input } from './input/InputManager';
-import { BootScene } from './scenes/BootScene';
-import { IslandScene } from './scenes/IslandScene';
-import { OceanScene } from './scenes/OceanScene';
-import { TitleScene } from './scenes/TitleScene';
-import { UIScene } from './scenes/UIScene';
+import './style.css';
+import { Game } from './game';
+import { Input } from './input';
+import { Renderer } from './render';
+import { UI } from './ui';
+import { HostNet, ClientNet, newCode } from './net';
+import { DEFAULT_NAMES, DEFAULT_LOOK_ELE, DEFAULT_LOOK_ELA } from './story';
 
-/** Fixed 240px-tall pixel canvas; width follows the device aspect ratio (no letterboxing on phones). */
-function gameWidth(): number {
-  const a = window.innerWidth / Math.max(1, window.innerHeight);
-  return Math.max(MIN_W, Math.min(MAX_W, Math.round((GAME_H * a) / 2) * 2));
+const app = document.getElementById('app')!;
+const root0 = document.createElement('div'); app.appendChild(root0);
+const ui0 = new UI(root0);
+let input0 = new Input('all', 0, root0);
+const game = new Game();
+const views: { ui: UI; r: Renderer }[] = [{ ui: ui0, r: new Renderer(ui0.view, root0) }];
+let inputs: Input[] = [input0];
+let host: HostNet | null = null;
+(window as any).__g = game;
+ui0.onClosed = () => input0.endFrame();
+
+let last = performance.now();
+function frame(now: number) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  try {
+    if (game.started) { game.update(dt); host?.tick(dt); }
+    else { input0.update(); ui0.nav(input0); }
+    if (game.started && game.seats.length) game.seats.forEach((s, i) => { const v = views[i]; if (!v) return; game.useSeat(s); v.r.render(game); });
+    else views[0].r.render(game);
+    if (game.seats.length) game.useSeat(game.seats[0]);
+  } catch (e) { console.error(e); }
+  for (const i of inputs) i.endFrame();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+const wake = () => game.audio.start();
+addEventListener('pointerdown', wake); addEventListener('keydown', wake);
+addEventListener('gamepadconnected', wake);
+
+function seatUp(who: 'ele' | 'ela', ui: UI, input: Input) {
+  const s = game.addSeat(who, input, ui); ui.setQuit(() => s.mini?.finish()); return s;
+}
+async function newOrLoad(ui: UI): Promise<'new' | 'load'> {
+  if (!Game.hasSave()) return 'new';
+  const c = await ui.choice('Qual história?', ['Continuar a salva', 'Começar uma nova']);
+  return c === 0 ? 'load' : 'new';
+}
+async function startStory(kind: 'new' | 'load') {
+  for (const v of views) v.ui.fade(true, 0);
+  if (kind === 'load' && game.load()) {
+    game.started = true; game.toastAll(`Bem-vindos de volta, ${game.names.ele} e ${game.names.ela}!`);
+    await game.fadeAll(false, 800); return;
+  }
+  const names = { ...DEFAULT_NAMES }; const looks = { ele: { ...DEFAULT_LOOK_ELE }, ela: { ...DEFAULT_LOOK_ELA } };
+  for (const v of views) v.ui.fade(false, 0);
+  await ui0.creator(names, looks);
+  for (const v of views) v.ui.fade(true, 0);
+  game.newGame(names, looks); game.started = true;
+  await game.intro();
 }
 
-const phaser = new Phaser.Game({
-  type: Phaser.AUTO, parent: 'game', width: gameWidth(), height: GAME_H, backgroundColor: '#0c0e1a',
-  pixelArt: true, roundPixels: true, antialias: false,
-  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  fps: { target: 60, limit: settings.fpsCap === 30 ? 30 : 0, smoothStep: true },
-  input: { activePointers: 4, keyboard: true, gamepad: false, touch: { capture: true } },
-  render: { powerPreference: 'high-performance' },
-  scene: [BootScene, TitleScene, IslandScene, OceanScene, UIScene],
-});
+async function boot() {
+  document.getElementById('boot')?.remove();
+  const opts: [string, string][] = [];
+  if (Game.hasSave()) opts.push(['load', 'Continuar']);
+  opts.push(['new', 'Nova história'], ['split', 'Tela dividida (2 controles)'], ['host', 'Co-op online: hospedar'], ['join', 'Co-op online: entrar com código']);
+  const pick = await ui0.title(opts);
 
-let resizeT = 0;
-const onResize = (): void => { clearTimeout(resizeT); resizeT = window.setTimeout(() => { const w = gameWidth(); if (w !== phaser.scale.width) phaser.scale.setGameSize(w, GAME_H); phaser.scale.refresh(); }, 120); };
-window.addEventListener('resize', onResize); window.addEventListener('orientationchange', onResize);
-// keep the browser from scrolling / zooming / opening menus over the game
-for (const ev of ['contextmenu', 'gesturestart', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault());
-// save when the tab is hidden or closed (mobile browsers may kill background tabs)
-document.addEventListener('visibilitychange', () => { if (document.hidden && phaser.scene.isActive('Island')) void state.persist().catch(() => undefined); });
+  if (pick === 'load' || pick === 'new') { seatUp('ele', ui0, input0); return startStory(pick); }
 
-// PWA: auto-updating service worker. A new deploy is fetched in the background, activates immediately
-// and the page reloads once (after saving) — installed apps on phone and desktop never need reinstalling.
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  void import('virtual:pwa-register').then(({ registerSW }) => {
-    registerSW({
-      immediate: true,
-      onRegisteredSW(_url, reg) {
-        if (!reg) return;
-        const check = (): void => { if (navigator.onLine) void reg.update().catch(() => undefined); };
-        setInterval(check, 20 * 60 * 1000);
-        document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
-      },
+  if (pick === 'split') {
+    const kind = await newOrLoad(ui0);
+    app.classList.add('split');
+    const root1 = document.createElement('div'); app.appendChild(root1);
+    const ui1 = new UI(root1);
+    const inA = new Input('a', 0, null), inB = new Input('b', 1, null);
+    inputs = [input0, inA, inB];
+    ui0.onClosed = () => inA.endFrame(); ui1.onClosed = () => inB.endFrame();
+    views.push({ ui: ui1, r: new Renderer(ui1.view, root1) });
+    input0 = inA;
+    game.mode = 'split'; seatUp('ele', ui0, inA); seatUp('ela', ui1, inB);
+    await ui1.info('<b>Jogador 2</b><br>Setas + Enter (ação), Ponto (ferramenta), Shift direito (correr), Vírgula (itens), Backspace (menu)<br>ou o <b>controle 2</b>.', 'Pronto!');
+    await ui0.info('<b>Jogador 1</b><br>WASD + Espaço/E (ação), F (ferramenta), Shift (correr), Q/1-9 (itens), Esc (menu)<br>ou o <b>controle 1</b>.', 'Pronto!');
+    return startStory(kind);
+  }
+
+  if (pick === 'host') {
+    const kind = await newOrLoad(ui0);
+    const code = newCode(); game.netCode = code;
+    seatUp('ele', ui0, input0);
+    host = new HostNet(game, code, st => { if (st.startsWith('erro')) ui0.toast('Co-op: ' + st + '. Tente recarregar.'); });
+    await startStory(kind);
+    await ui0.info(`<div class="code">Código do co-op:<br><b class="bigcode">${code}</b></div><p class="small">Passe esse código para quem vai jogar com você. Ele(a) escolhe <b>Co-op online: entrar com código</b>. Você joga com ${game.names.ele}; o convidado joga com ${game.names.ela}. O código fica no menu ☰.</p>`, 'Bora!');
+    return;
+  }
+
+  if (pick === 'join') {
+    const code = await ui0.ask('Código do anfitrião', 'ex: K7Q2M');
+    if (!code) return location.reload();
+    game.mode = 'client'; game.netCode = code;
+    seatUp('ela', ui0, input0);
+    const wait = ui0.status('Conectando ao anfitrião…');
+    new ClientNet(game, ui0, input0, code, () => { wait.close(); ui0.fade(false, 600); ui0.toast(`Conectado! Você é ${game.names.ela}.`); }, why => {
+      wait.close(); ui0.info(`Não deu pra conectar (${why}). Confira o código e se o anfitrião está com o jogo aberto.`, 'Voltar').then(() => location.reload());
     });
-    // only reload when a NEW worker replaces an existing one (not on the very first install)
-    let reloading = false; const hadController = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (reloading || !hadController) return; reloading = true;
-      void state.persist().catch(() => undefined).finally(() => location.reload());
-    });
-  });
+  }
 }
-if (DEBUG) Object.assign(window, { __game: phaser, __state: state, __input: input });
+boot();
