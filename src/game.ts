@@ -6,7 +6,7 @@ export interface Cam { x: number; y: number; tx: number; ty: number; follow: boo
 export interface Seat { who: 'ele' | 'ela'; input: Input; ui: GameUI; sel: number; cam: Cam; mini: Minigame | null; remote: boolean; ready: boolean; area: string; inMini: boolean }
 import { MEMORIES, PLACES, LINES, GIFTS, INTRO, FOES, HAIR_OPTIONS, type Look, type Step, type Memory } from './story';
 import { World, areaName, CALM, type Crop, type Obj } from './world';
-import { Minigame, type MiniKind } from './minigames';
+import { Minigame, spotAtX, SPOTS, type MiniKind } from './minigames';
 export type { MiniKind };
 import type { GameUI } from './ui';
 
@@ -373,6 +373,9 @@ export class Game {
     }
     const crop = w.crops.get(w.idx(tx, ty));
     if (crop?.ripe) return this.harvest(tx, ty, crop);
+    // surf from any beach: stand on the sand facing the sea
+    const here = this.tileOf(this.player); const gt = w.g(tx, ty);
+    if ((gt === G.Water || gt === G.Deep) && w.g(here[0], here[1]) === G.Sand && !(held && (held.id === 'vara' || held.id === 'regador'))) return this.startSurf(spotAtX(tx));
     if (o?.kind === 'weed') { w.objs.delete(w.idx(tx, ty)); this.add('mato'); this.audio.sfx('pick'); this.onWorldChange(); return; }
     if (held && EDIBLE[held.id] && !held.id.startsWith('semente_') && !(w.g(tx, ty) === G.Soil)) return this.eat(held.id);
     this.useHeld();
@@ -587,7 +590,8 @@ export class Game {
     if (this.me.energy < 15) { this.ui.toast('Sem energia pra remar. Comam algo!'); return; }
     const seat = this.seat;
     const opts = this.active === 'ele' ? ['Prancinha', 'Long', 'Cancelar'] : ['Long', 'Cancelar'];
-    this.ui.choice(`${this.names[this.active]} vai surfar. Qual prancha?${this.weekday === 'Sábado' && spot === 'flamengo' ? '\n🏆 Hoje tem campeonato!' : ''}`, opts).then(c => {
+    const sp = SPOTS[spot] ?? SPOTS.flamengo;
+    this.ui.choice(`${sp.name}\n${sp.desc}\n\n${this.names[this.active]} vai surfar. Qual prancha?${this.weekday === 'Sábado' && spot === 'flamengo' ? '\n🏆 Hoje tem campeonato!' : ''}`, opts).then(c => {
       const board = opts[c]; if (!board || board === 'Cancelar') return;
       this.useSeat(seat); this.startMini('surf', { spot, board: board === 'Prancinha' ? 'short' : 'long' });
     });

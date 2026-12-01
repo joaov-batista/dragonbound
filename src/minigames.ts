@@ -6,8 +6,17 @@ import { shade, BOARDS } from './art';
 export type MiniKind = 'surf' | 'volei' | 'nado';
 interface Pop { text: string; t: number; x: number; y: number }
 
-const SPOT_SIZE: Record<string, number> = { barra: 1, pituacu: 2, flamengo: 3, ipitanga: 3 };
-const SPOT_NAME: Record<string, string> = { barra: 'Praia da Barra', pituacu: 'Praia de Pituaçu', flamengo: 'Praia do Flamengo', ipitanga: 'Ipitanga' };
+// Each beach surfs differently
+export type Mech = 'calm' | 'rocks' | 'tube' | 'current' | 'classic' | 'big';
+export const SPOTS: Record<string, { name: string; size: number; curl: number; mech: Mech; desc: string }> = {
+  porto: { name: 'Porto da Barra', size: 1, curl: 12, mech: 'calm', desc: 'Marolinha calma: perfeita pro long. Hang ten vale o dobro e a espuma não te pega.' },
+  barra: { name: 'Praia da Barra', size: 2, curl: 40, mech: 'rocks', desc: 'Ponta do Farol: desvie das pedras na onda (↑↓). Cada pedra passada dá pontos.' },
+  pedras: { name: 'Pedras do Farol', size: 3, curl: 58, mech: 'tube', desc: 'Laje pesada e tubular: fique PERTO da espuma pra pontuar no tubo, sem deixar ela te engolir.' },
+  pituacu: { name: 'Praia de Pituaçu', size: 2, curl: 40, mech: 'current', desc: 'Correnteza puxando na remada e seções que fecham: desça a onda pra ganhar velocidade!' },
+  flamengo: { name: 'Praia do Flamengo', size: 3, curl: 48, mech: 'classic', desc: 'Onda clássica de manobra. Sábado tem campeonato!' },
+  ipitanga: { name: 'Ipitanga', size: 4, curl: 54, mech: 'big', desc: 'Ondas grandes: remada difícil, rajadas de vento, pontos em dobro.' },
+};
+export function spotAtX(x: number) { return x < 6 ? 'pedras' : x < 18 ? 'barra' : x < 33 ? 'porto' : x < 53 ? 'barra' : x < 95 ? 'pituacu' : x < 120 ? 'flamengo' : 'ipitanga'; }
 
 export class Minigame {
   hud = { title: '', score: '', msg: '', hint: '', bar: -1, bar2: -1 };
@@ -19,10 +28,11 @@ export class Minigame {
   // volei
   px = 90; ball = { x: 300, y: 60, vx: -90, vy: -60 }; lives = 3; serveT = 1; hitCd = 0;
   // nado
+  spot = SPOTS.flamengo; rocks: { x: number; h: number; hit?: boolean }[] = []; ev = 0; evT = 0; drift = 0;
   dist = 0; ring = 1; strokes = 0; spd = 0; perfect = 0;
 
   constructor(public g: Game, public who: 'ele' | 'ela', public kind: MiniKind, public opt: { spot?: string; board?: 'short' | 'long'; together: boolean }, private onEnd: (score: number) => void) {
-    if (kind === 'surf') { this.size = SPOT_SIZE[opt.spot ?? 'barra'] ?? 1; this.hud.title = `${SPOT_NAME[opt.spot ?? 'barra']} · ${opt.board === 'short' ? 'Prancinha' : 'Long'}`; this.startWave(); }
+    if (kind === 'surf') { this.spot = SPOTS[opt.spot ?? 'flamengo'] ?? SPOTS.flamengo; this.size = this.spot.size; this.hud.title = `${this.spot.name} · ${opt.board === 'short' ? 'Prancinha' : 'Long'}`; this.startWave(); }
     if (kind === 'volei') { this.hud.title = `Vôlei de praia · ${g.names.ele} x Léo`; this.hud.hint = 'Mova-se pra baixo da bola e aperte AÇÃO pra rebater'; }
     if (kind === 'nado') { this.hud.title = `Natação no Porto da Barra · ${g.names.ela}`; this.hud.hint = 'Aperte AÇÃO quando o círculo encostar no anel'; }
   }
@@ -39,11 +49,13 @@ export class Minigame {
   }
 
   // ---------------------------------------------------------------- SURF
-  startWave() { this.phase = 'paddle'; this.meter = 0; this.t = 0; this.h = 0.45; this.v = 1; this.d = 90; this.nose = 0; this.balance = 0; this.rideT = 0; this.combo = 1; this.air = 0; this.wave++; this.hud.msg = `Onda ${this.wave}/${this.waves}: reme! (aperte AÇÃO várias vezes)`; this.hud.hint = ''; }
+  startWave() { this.phase = 'paddle'; this.meter = 0; this.t = 0; this.h = 0.45; this.v = 1; this.d = 90; this.nose = 0; this.balance = 0; this.rideT = 0; this.combo = 1; this.air = 0; this.wave++; this.rocks = []; this.ev = 0; this.evT = 2 + Math.random() * 3; this.drift = 0; this.hud.msg = `Onda ${this.wave}/${this.waves}: reme! (aperte AÇÃO várias vezes)`; this.hud.hint = this.spot.desc; }
   surf(dt: number, inp: Input) {
     const long = this.opt.board === 'long'; const sk = this.g.stats[this.who].saude / 100;
     if (this.phase === 'paddle') {
-      this.meter = Math.max(0, this.meter - dt * 0.25); if (inp.action()) { this.meter += 0.11 + sk * 0.04; this.g.audio.sfx('splash'); }
+      const m = this.spot.mech; const decay = m === 'current' ? 0.4 : m === 'big' ? 0.3 : m === 'calm' ? 0.15 : 0.25; const gain = (m === 'big' ? 0.075 : m === 'calm' ? 0.16 : 0.11) + sk * 0.04;
+      this.meter = Math.max(0, this.meter - dt * decay); if (inp.action()) { this.meter += gain; this.g.audio.sfx('splash'); }
+      if (m === 'current') { this.drift += dt; if (Math.sin(this.drift * 2) > 0.6) this.hud.msg = 'A correnteza tá puxando! Reme mais forte!'; }
       this.hud.bar = this.meter;
       if (this.meter >= 1) { this.phase = 'pop'; this.popX = 0; this.t = 0; this.hud.msg = 'Fique de pé! Aperte AÇÃO na faixa verde'; }
       else if (this.t > 5) { this.hud.msg = 'A onda passou...'; this.phase = 'wipe'; this.t = 0; }
@@ -56,7 +68,20 @@ export class Minigame {
         else { this.hud.msg = 'Caiu no drop! Vaca!'; this.phase = 'wipe'; this.t = 0; this.g.audio.sfx('splash'); }
       }
     } else if (this.phase === 'ride') {
-      this.rideT += dt; const curl = 30 + this.size * 6;
+      this.rideT += dt; const mech = this.spot.mech; let curl = this.spot.curl;
+      // per-beach events
+      this.evT -= dt;
+      if (this.evT <= 0) {
+        this.evT = 2.5 + Math.random() * 3;
+        if (mech === 'rocks') this.rocks.push({ x: 440, h: 0.15 + Math.random() * 0.75 });
+        if (mech === 'current') { this.ev = 2; this.pop('SEÇÃO FECHANDO! DESÇA!', 220, 50); }
+        if (mech === 'big') { this.ev = 0.6; this.h += 0.35; this.pop('RAJADA!', 220, 50); }
+      }
+      if (this.ev > 0) { this.ev -= dt; if (mech === 'current') curl += 25; }
+      for (const r of this.rocks) { r.x -= (this.v + 30) * dt; if (!r.hit && Math.abs(r.x - 260) < 8) { if (Math.abs(r.h - this.h) < 0.14) { this.hud.msg = 'Bateu na pedra! Ai!'; this.phase = 'wipe'; this.t = 0; this.g.audio.sfx('rock'); return; } r.hit = true; const pp = 40 * this.size; this.score += pp; this.pop('DESVIOU! +' + pp, 260, 60); } }
+      this.rocks = this.rocks.filter(r => r.x > -40);
+      if (mech === 'tube' && this.d > 0 && this.d < 28) { this.score += dt * 160; if (Math.random() < dt * 1.5) this.pop('NO TUBO!', 240, 50); }
+      if (mech === 'big') this.score += dt * 10;
       const up = -inp.my; this.h += up * dt * (long ? 0.9 : 1.4);
       // gravity: descending gives speed, climbing costs speed
       this.v += (-up * (long ? 30 : 45) + (0.5 - this.h) * 20) * dt; this.v = Math.max(10, Math.min(long ? 70 : 95, this.v * (1 - dt * 0.15) + dt * 6));
@@ -70,7 +95,7 @@ export class Minigame {
         if (inp.isHeld('action')) { this.nose = Math.min(1, this.nose + dt * 0.8); } else this.nose = Math.max(0, this.nose - dt * 1.2);
         if (this.nose > 0.3) {
           this.balance += (Math.random() - 0.5) * dt * 3 + (pocket ? 0 : Math.sign(this.h - 0.5) * dt * 0.8) + inp.mx * dt * 1.5;
-          if (pocket) this.score += dt * (this.nose > 0.9 ? 120 : 50) * this.size;
+          if (pocket) this.score += dt * (this.nose > 0.9 ? 120 : 50) * this.size * (this.spot.mech === 'calm' ? 2 : 1);
           if (this.nose > 0.9 && Math.random() < dt * 1.2) this.pop(this.nose > 0.95 ? 'HANG TEN!' : 'HANG FIVE!', 220, 50);
         } else this.balance *= 1 - dt * 2;
         this.hud.bar = Math.abs(this.balance) > 0.01 ? 0.5 + this.balance / 2 : -1;
@@ -81,13 +106,14 @@ export class Minigame {
         if (inp.action() && this.trickCd <= 0) {
           this.trickCd = 0.5;
           if (this.h > 0.95) { this.air = 0.9; this.g.audio.sfx('pick'); }
-          else if (this.h > 0.7) { const p = Math.round(120 * this.combo * this.size); this.score += p; this.combo += 0.3; this.pop('BATIDA! +' + p); for (let i = 0; i < 14; i++) this.spray.push({ x: 260, y: this.faceY(this.h), vx: (Math.random() - 0.2) * 120, vy: -60 - Math.random() * 80, t: 0 }); this.g.audio.sfx('splash'); }
+          else if (this.h > 0.7) { const p = Math.round(120 * this.combo * this.size * (this.spot.mech === 'calm' ? 0.5 : 1)); this.score += p; this.combo += 0.3; this.pop('BATIDA! +' + p); for (let i = 0; i < 14; i++) this.spray.push({ x: 260, y: this.faceY(this.h), vx: (Math.random() - 0.2) * 120, vy: -60 - Math.random() * 80, t: 0 }); this.g.audio.sfx('splash'); }
           else if (this.h < 0.35) { const p = Math.round(60 * this.combo); this.score += p; this.pop('CAVADA! +' + p); }
           else this.pop('...');
         }
       }
       if (this.h > 1.06 && this.air <= 0) { if (long) { this.hud.msg = 'Passou do lip! Caiu por trás.'; this.phase = 'wipe'; this.t = 0; return; } this.h = 1.06; }
       if (this.h < 0) { this.h = 0; this.v *= 1 - dt * 2; }
+      if (this.d < 0 && this.spot.mech === 'calm') this.d = 10;
       if (this.d < 0) { this.hud.msg = 'Engolido pela espuma! Caldo!'; this.phase = 'wipe'; this.t = 0; this.g.audio.sfx('splash'); return; }
       if (this.rideT > 14 + this.size * 4) { const b = Math.round(100 * this.size); this.score += b; this.pop('ONDA COMPLETA! +' + b); this.hud.msg = 'Saiu da onda com estilo!'; this.phase = 'wipe'; this.t = 0; }
     } else if (this.phase === 'wipe') {
@@ -189,6 +215,8 @@ export class Minigame {
       x.fillStyle = '#f4fbff'; for (let i = 0; i < 80; i++) { const fx = curlX - Math.random() * 200, fy = base - Math.random() * H * 1.1; x.globalAlpha = 0.5 + Math.random() * 0.5; x.fillRect(fx, fy, 3 + Math.random() * 4, 3); }
       x.globalAlpha = 1; x.fillStyle = '#e8f6ff'; x.beginPath(); x.arc(curlX, base - H * 0.6, H * 0.45, 0, 7); x.fill();
     }
+    for (const r of this.rocks) { const ry = this.faceY(r.h); x.fillStyle = '#4a4640'; x.fillRect(r.x - 7, ry - 5, 14, 9); x.fillStyle = '#7a746c'; x.fillRect(r.x - 5, ry - 6, 8, 4); x.fillStyle = 'rgba(255,255,255,.7)'; x.fillRect(r.x - 9, ry + 3, 18, 2); }
+    if (this.spot.mech === 'tube' && riding) { x.fillStyle = 'rgba(20,80,120,.35)'; x.beginPath(); x.ellipse(curlX + 40, base - H * 0.55, 90, H * 0.6, 0, -Math.PI / 2, Math.PI / 2); x.fill(); }
     // flat water in front
     x.fillStyle = '#1a5a8a'; x.fillRect(-40, base + 8, 480, 60);
     const long = this.opt.board === 'long'; const who = this.who;
