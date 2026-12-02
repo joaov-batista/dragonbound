@@ -618,7 +618,7 @@ export class Game {
       const key = opt.spot + '-' + opt.board; const best = this.surfBest[key] ?? 0; if (score > best) this.surfBest[key] = score;
       msg = `${who} surfou: ${score} pontos${score > best ? ' (recorde!)' : ''}. +${gain} saúde.`;
       if (together && !this.surfedTogether && this.looks[this.active === 'ele' ? 'ela' : 'ele'].surfSuit !== undefined) { this.surfedTogether = true; this.addLove(35); const o = this.active === 'ele' ? 'ela' : 'ele'; this.stats[o].saude = Math.min(100, this.stats[o].saude + gain); msg += ` Surf a dois! +amor, ${this.names[o]} também ganhou saúde.`; }
-      if (this.weekday === 'Sábado' && opt.spot === 'flamengo') { const prize = Math.round(score / 4); this.money += prize; msg += ` Prêmio do campeonato: ${prize}g!`; }
+      if (this.weekday === 'Sábado' && opt.spot === 'flamengo') { const prize = Math.round(score / 10); this.money += prize; msg += ` Prêmio do campeonato: ${prize}g!`; }
     } else if (kind === 'volei') msg = `Vôlei: ${score} pontos. +${gain} saúde pro ${who}.`;
     else msg = `Natação: ${score} pontos. +${gain} saúde pra ${who}.`;
     this.ui.say(null, msg);
